@@ -1,0 +1,15 @@
+.env
+
+# IDE
+.idea/
+*.iml
+.vscode/
+.fleet/
+*.code-workspace
+.project
+.classpath
+.settings/
+
+# OS
+.DS_Store
+Thumbs.db
