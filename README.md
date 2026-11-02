@@ -11,8 +11,10 @@ Weave 실행 환경 설정 저장소. 현재는 **로컬 개발용** Docker Comp
 | `backend` | `weave-backend` | `../weave-backend/Dockerfile`로 빌드 | 8080 | Spring Boot API (`local` 프로필) |
 | `postgres` | `weave-postgres` | `postgres:18.6` | 5432 | 메인 DB (`weave`) |
 | `vector-db` | `weave-vector-db` | `pgvector/pgvector:0.8.7-pg18` | 5433 | 벡터 검색 DB (`weave_vector`) |
+| `localstack` | `weave-localstack` | `localstack/localstack:3.8` | 4566 | 파일 저장소 (AWS S3 대체, 버킷 `weave-dev-files`) |
 
-- 백엔드는 `postgres`의 healthcheck가 통과한 뒤에 시작한다.
+- 백엔드는 `postgres`와 `localstack`의 healthcheck가 통과한 뒤에 시작한다.
+- `localstack`은 기동이 끝나면 `init/localstack/01-create-bucket.sh`로 버킷 `weave-dev-files`를 만든다. 버킷까지 만들어져야 healthy가 된다.
 - `vector-db`는 최초 기동 때 `init/vector-db/01-extension.sql`로 `vector` 확장을 만든다.
 - 백엔드는 현재 메인 DB에만 연결된다. `vector-db`를 누가 쓸지(백엔드 / AI 서버)는 미정.
 
@@ -51,11 +53,13 @@ docker compose -f compose.local.yaml logs backend | grep "Started WeaveApplicati
 docker exec -it weave-postgres psql -U weave -d weave -c '\dt'
 ```
 
-### DB만 실행 (백엔드는 IDE에서 실행할 때)
+### DB·LocalStack만 실행 (백엔드는 IDE에서 실행할 때)
 ```bash
-docker compose -f compose.local.yaml up -d postgres vector-db
+docker compose -f compose.local.yaml up -d postgres vector-db localstack
 ```
-IDE에서 백엔드를 실행하면 `application.yml` 기본값(`localhost:5432/weave`, `weave`/`weave`)으로 그대로 붙는다.
+IDE에서 백엔드를 실행하면 설정 기본값으로 그대로 붙는다.
+- DB: `localhost:5432/weave`, `weave`/`weave` (`application.yml`)
+- S3: `http://localhost:4566`, 버킷 `weave-dev-files` (`application-local.yml`)
 
 ### 로그 보기
 ```bash
@@ -84,6 +88,40 @@ docker compose -f compose.local.yaml down -v    # DB 데이터(볼륨)까지 삭
 
 DBeaver, DataGrip처럼 내 PC에서 실행하는 프로그램은 `localhost:5432`(벡터 DB는 `localhost:5433`)로 접속한다. `postgres:5432` 같은 서비스 이름은 컨테이너끼리만 쓸 수 있다.
 
+## LocalStack (S3)
+
+로컬에서 AWS S3 대신 쓰는 컨테이너. 백엔드 코드는 그대로 두고 접속 주소만 바꿔서 쓴다. 배포 환경에서는 실제 S3를 쓴다.
+
+파일 업로드 흐름 (파일은 백엔드를 거치지 않는다)
+1. 백엔드에 업로드 URL 요청 (A-08) → Presigned URL(15분) 발급
+2. 그 URL로 LocalStack에 파일을 직접 `PUT`
+3. 백엔드에 완료 알림 (A-09) → 백엔드가 LocalStack에서 파일 존재·크기 확인
+
+| | 값 |
+|---|---|
+| 주소 (내 PC에서) | `http://localhost:4566` |
+| 주소 (컨테이너끼리) | `http://localstack:4566` |
+| 버킷 | `weave-dev-files` |
+| 리전 | `ap-northeast-2` |
+| Access Key / Secret | `test` / `test` (아무 값이나 됨) |
+
+백엔드를 컨테이너로 띄우면 `S3_ENDPOINT=http://localstack:4566`(백엔드 → LocalStack)과 `S3_PUBLIC_ENDPOINT=http://localhost:4566`(Postman·브라우저용 Presigned URL 주소)를 compose가 넣어 준다. Presigned URL은 서명에 호스트가 들어가서, 내 PC에서 접속할 수 있는 주소로 만들어야 한다.
+
+확인:
+```bash
+# 버킷 목록
+docker exec weave-localstack awslocal s3 ls
+
+# 버킷 안 파일 목록
+docker exec weave-localstack awslocal s3 ls s3://weave-dev-files --recursive
+
+# 상태
+curl http://localhost:4566/_localstack/health
+```
+
+- **컨테이너를 다시 만들면 올린 파일이 사라진다.** (무료 버전은 데이터를 저장하지 않음) DB의 `file_object`는 남아 있어서 다운로드 URL을 받아도 파일이 없다. 파일 테스트를 처음부터 다시 하려면 DB도 같이 비운다 (`down -v`).
+- 이미지 버전을 `3.8`로 고정했다. `latest`는 버전에 따라 인증 토큰을 요구할 수 있다.
+
 ## 자주 겪는 문제
 
 - **`port is already allocated` (5432)**
@@ -92,6 +130,12 @@ DBeaver, DataGrip처럼 내 PC에서 실행하는 프로그램은 `localhost:543
   초기화 스크립트는 볼륨이 비어 있는 최초 기동 때만 실행된다. 다시 실행하려면 `down -v` 후 재기동.
 - **`.env`에서 DB 이름·계정을 바꿨는데 반영되지 않음**
   위와 같은 이유. 기존 볼륨에는 처음 만든 계정이 그대로 남아 있다. `down -v` 후 재기동.
+- **`port is already allocated` (4566)**
+  다른 LocalStack이 이미 떠 있다. `docker ps`로 확인 후 끄거나 `.env`에서 `LOCALSTACK_PORT`를 바꾼다. (포트를 바꾸면 IDE 실행 시 백엔드에 `S3_ENDPOINT=http://localhost:<포트>`도 넣어야 한다)
+- **`weave-localstack`이 healthy가 되지 않음**
+  `docker compose -f compose.local.yaml logs localstack`에서 `[init] S3 버킷` 로그를 확인한다. `init/localstack/01-create-bucket.sh`에 실행 권한이 없으면 스크립트가 실행되지 않는다 (`chmod +x`).
+- **Postman에서 업로드 시 `403 SignatureDoesNotMatch`**
+  URL이 만료됐거나(15분), `Content-Type: application/pdf` 헤더가 빠졌거나, `X-Dev-*` 헤더가 붙어 있다.
 - **백엔드가 `ddl-auto` 관련 오류로 안 뜸**
   컨테이너는 `local` 프로필(`ddl-auto: update`)로 실행된다. `SPRING_PROFILES_ACTIVE`를 바꾸지 않았는지 확인.
 

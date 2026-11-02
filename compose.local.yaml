@@ -16,10 +16,16 @@ services:
       DB_URL: jdbc:postgresql://postgres:5432/${POSTGRES_DB:-weave}
       DB_USERNAME: ${POSTGRES_USER:-weave}
       DB_PASSWORD: ${POSTGRES_PASSWORD:-weave}
+      # S3(LocalStack): 백엔드는 컨테이너 이름으로 접속하고,
+      # Postman·브라우저에 주는 업로드/다운로드 주소(Presigned URL)는 내 PC 기준 localhost로 만든다
+      S3_ENDPOINT: http://localstack:4566
+      S3_PUBLIC_ENDPOINT: http://localhost:${LOCALSTACK_PORT:-4566}
     ports:
       - "${BACKEND_PORT:-8080}:8080"
     depends_on:
       postgres:
+        condition: service_healthy
+      localstack:
         condition: service_healthy
 
   # 서비스 메인 DB
@@ -59,6 +65,25 @@ services:
       interval: 5s
       timeout: 3s
       retries: 10
+
+  # 파일 저장소 (AWS S3 대체). 배포 환경에서는 실제 S3를 쓴다
+  localstack:
+    image: localstack/localstack:3.8
+    container_name: weave-localstack
+    environment:
+      SERVICES: s3
+      AWS_DEFAULT_REGION: ap-northeast-2
+    ports:
+      - "${LOCALSTACK_PORT:-4566}:4566"
+    volumes:
+      # 준비가 끝나면 버킷(weave-dev-files)을 만든다
+      - ./init/localstack:/etc/localstack/init/ready.d:ro
+    healthcheck:
+      # 버킷까지 만들어졌을 때 healthy
+      test: ["CMD-SHELL", "awslocal s3api head-bucket --bucket weave-dev-files"]
+      interval: 5s
+      timeout: 5s
+      retries: 20
 
 volumes:
   postgres-data:
