@@ -1,0 +1,22 @@
+# AWS Load Balancer Controller Helm 값 (차트 3.6.2)
+# IAM 정책 lbc-iam-policy.json은 공식 파일을 그대로 받았다. JSON은 주석을 쓸 수 없어 출처를 여기 적는다
+# https://raw.githubusercontent.com/kubernetes-sigs/aws-load-balancer-controller/v3.6.2/docs/install/iam_policy.json
+clusterName: weave-shared-eks
+region: ap-northeast-2
+vpcId: vpc-02a69be5a9724a659 # Pod에서 EC2 메타데이터(IMDS) 조회를 막아 두어 VPC ID를 자동으로 찾지 못한다. 직접 지정한다
+
+serviceAccount:
+  create: true
+  name: aws-load-balancer-controller # Pod Identity 연결과 이름이 같아야 한다
+
+# AZ마다 1개씩 강제로 나눈다. 노드가 차례로 뜰 때 한 노드에 몰리는 것을 막는다
+topologySpreadConstraints:
+  - maxSkew: 1
+    minDomains: 2
+    topologyKey: topology.kubernetes.io/zone
+    whenUnsatisfiable: DoNotSchedule
+    labelSelector:
+      matchLabels:
+        app.kubernetes.io/name: aws-load-balancer-controller
+    matchLabelKeys:
+      - pod-template-hash
