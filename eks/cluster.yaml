@@ -1,0 +1,57 @@
+apiVersion: eksctl.io/v1alpha5
+kind: ClusterConfig
+
+metadata:
+  name: weave-shared-eks
+  region: ap-northeast-2
+  version: "1.36"
+  tags:
+    Project: weave
+    Environment: shared
+    ManagedBy: eksctl
+    Owner: CN
+
+upgradePolicy:
+  supportType: STANDARD
+
+accessConfig:
+  authenticationMode: API
+  bootstrapClusterCreatorAdminPermissions: true
+  # 나머지 팀원의 Access Entry는 코드에 남기지 않고 클러스터 생성 후 EKS 콘솔에서 추가한다
+
+vpc:
+  id: vpc-02a69be5a9724a659
+  # 클러스터 Subnet은 private만 둔다. ALB는 Subnet 태그로 Public A·C에 놓인다
+  subnets:
+    private:
+      ap-northeast-2a: { id: subnet-01ad49844f42cbf90 } # weave-dev-private-app-a
+      ap-northeast-2c: { id: subnet-0d2498cb683dbf61a } # weave-dev-private-app-c
+  clusterEndpoints:
+    publicAccess: true
+    privateAccess: true
+  # 허용 IP는 코드에 남기지 않는다. 클러스터 생성 직후 EKS 콘솔에서 설정한다
+
+addons:
+  - name: vpc-cni
+    configurationValues: '{"enableNetworkPolicy":"true"}'
+  - name: coredns
+    # AZ마다 1개씩 강제로 나눈다. 노드가 차례로 뜰 때 한 노드에 몰리는 것을 막는다
+    configurationValues: '{"topologySpreadConstraints":[{"maxSkew":1,"minDomains":2,"topologyKey":"topology.kubernetes.io/zone","whenUnsatisfiable":"DoNotSchedule","labelSelector":{"matchLabels":{"k8s-app":"kube-dns"}},"matchLabelKeys":["pod-template-hash"]}]}'
+  - name: kube-proxy
+  - name: eks-pod-identity-agent
+  - name: metrics-server
+    configurationValues: '{"topologySpreadConstraints":[{"maxSkew":1,"minDomains":2,"topologyKey":"topology.kubernetes.io/zone","whenUnsatisfiable":"DoNotSchedule","labelSelector":{"matchLabels":{"app.kubernetes.io/name":"metrics-server"}},"matchLabelKeys":["pod-template-hash"]}]}'
+
+managedNodeGroups:
+  - name: weave-ng
+    amiFamily: AmazonLinux2023
+    instanceType: t3.medium
+    privateNetworking: true
+    desiredCapacity: 2
+    minSize: 0
+    maxSize: 2 # 부하 시험 후 노드 증감이 필요하면 그때 조정한다
+    volumeSize: 30
+    volumeType: gp3
+    disablePodIMDS: true
+    updateConfig:
+      maxUnavailable: 1
