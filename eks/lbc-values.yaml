@@ -1,4 +1,6 @@
 # AWS Load Balancer Controller Helm 값 (차트 3.6.2)
+# 설치 위치: weave-system. Namespace는 values가 아니라 helm 명령의 -n으로 정한다. 빠뜨리면 default에서 찾는다
+# helm upgrade aws-load-balancer-controller eks/aws-load-balancer-controller -n weave-system --version 3.6.2 -f eks/lbc-values.yaml
 # IAM 정책 lbc-iam-policy.json은 공식 파일을 그대로 받았다. JSON은 주석을 쓸 수 없어 출처를 여기 적는다
 # https://raw.githubusercontent.com/kubernetes-sigs/aws-load-balancer-controller/v3.6.2/docs/install/iam_policy.json
 clusterName: weave-shared-eks
@@ -20,3 +22,7 @@ topologySpreadConstraints:
         app.kubernetes.io/name: aws-load-balancer-controller
     matchLabelKeys:
       - pod-template-hash
+
+# 노드를 비울 때 2개 중 1개는 남긴다. 차트 기본값은 PDB 없음이라 직접 켠다
+podDisruptionBudget:
+  maxUnavailable: 1
