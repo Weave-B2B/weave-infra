@@ -36,11 +36,12 @@ addons:
     configurationValues: '{"enableNetworkPolicy":"true"}'
   - name: coredns
     # AZ마다 1개씩 강제로 나눈다. 노드가 차례로 뜰 때 한 노드에 몰리는 것을 막는다
-    configurationValues: '{"topologySpreadConstraints":[{"maxSkew":1,"minDomains":2,"topologyKey":"topology.kubernetes.io/zone","whenUnsatisfiable":"DoNotSchedule","labelSelector":{"matchLabels":{"k8s-app":"kube-dns"}},"matchLabelKeys":["pod-template-hash"]}]}'
+    # PDB는 애드온 기본값(켜짐, maxUnavailable 1)과 같다. 설정 파일에서 보이도록 적어 둔다
+    configurationValues: '{"podDisruptionBudget":{"enabled":true,"maxUnavailable":1},"topologySpreadConstraints":[{"maxSkew":1,"minDomains":2,"topologyKey":"topology.kubernetes.io/zone","whenUnsatisfiable":"DoNotSchedule","labelSelector":{"matchLabels":{"k8s-app":"kube-dns"}},"matchLabelKeys":["pod-template-hash"]}]}'
   - name: kube-proxy
   - name: eks-pod-identity-agent
   - name: metrics-server
-    configurationValues: '{"topologySpreadConstraints":[{"maxSkew":1,"minDomains":2,"topologyKey":"topology.kubernetes.io/zone","whenUnsatisfiable":"DoNotSchedule","labelSelector":{"matchLabels":{"app.kubernetes.io/name":"metrics-server"}},"matchLabelKeys":["pod-template-hash"]}]}'
+    configurationValues: '{"podDisruptionBudget":{"enabled":true,"maxUnavailable":1},"topologySpreadConstraints":[{"maxSkew":1,"minDomains":2,"topologyKey":"topology.kubernetes.io/zone","whenUnsatisfiable":"DoNotSchedule","labelSelector":{"matchLabels":{"app.kubernetes.io/name":"metrics-server"}},"matchLabelKeys":["pod-template-hash"]}]}'
 
 managedNodeGroups:
   - name: weave-ng
