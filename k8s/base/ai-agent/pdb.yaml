@@ -1,0 +1,10 @@
+# backend pdb.yaml과 같은 이유로 maxUnavailable: 1
+apiVersion: policy/v1
+kind: PodDisruptionBudget
+metadata:
+  name: weave-ai-agent
+spec:
+  maxUnavailable: 1
+  selector:
+    matchLabels:
+      app.kubernetes.io/name: weave-ai-agent
