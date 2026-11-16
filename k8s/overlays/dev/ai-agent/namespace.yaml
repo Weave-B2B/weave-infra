@@ -1,0 +1,5 @@
+# ai-agent는 ALB에 연결하지 않으므로 pod-readiness-gate 라벨이 필요 없다
+apiVersion: v1
+kind: Namespace
+metadata:
+  name: weave-dev-ai-agent

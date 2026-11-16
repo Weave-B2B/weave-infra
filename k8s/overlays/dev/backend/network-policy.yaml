@@ -1,0 +1,85 @@
+# dev backend 전용 통신 규칙 (기본 차단·DNS·AWS 443은 base/common, monitoring 수집은 base/backend)
+# 환경마다 다른 값이 들어간다: VPC CIDR, 상대 앱 네임스페이스 이름(weave-dev-ai-agent)
+# weave VPC(vpc-02a69be5a9724a659) CIDR: 10.0.0.0/16
+#
+# - ALB는 target-type ip라 Pod IP로 바로 들어온다. ALB 주소는 바뀌므로 VPC 대역으로 허용한다
+# - kubelet의 probe도 노드 IP(VPC 대역)에서 들어온다
+#   (vpc-cni 네트워크 정책이 kubelet probe를 따로 허용해 주는지는 확인하지 못했다. 그래서 명시적으로 연다)
+# - RDS는 private subnet 안에 있으므로 VPC 대역 5432로 연다. RDS 서브넷 CIDR을 알면 그 대역으로 좁힌다
+
+# 1) ALB·kubelet → backend 8080
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: allow-vpc-to-backend
+spec:
+  podSelector:
+    matchLabels:
+      app.kubernetes.io/name: weave-backend
+  policyTypes: ["Ingress"]
+  ingress:
+    - from:
+        - ipBlock:
+            cidr: 10.0.0.0/16 # weave VPC
+      ports:
+        - { protocol: TCP, port: 8080 }
+---
+# 2) backend → RDS 5432
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: allow-rds-egress
+spec:
+  podSelector:
+    matchLabels:
+      app.kubernetes.io/name: weave-backend
+  policyTypes: ["Egress"]
+  egress:
+    - to:
+        - ipBlock:
+            cidr: 10.0.0.0/16 # weave VPC
+      ports:
+        - { protocol: TCP, port: 5432 }
+---
+# 3) ai-agent(weave-dev-ai-agent) → backend 내부 API (/internal/**, X-Internal-Token)
+#    namespaceSelector와 podSelector를 같은 항목에 두면 "그 네임스페이스의 그 Pod"만 허용한다 (AND)
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: allow-ai-agent-to-backend
+spec:
+  podSelector:
+    matchLabels:
+      app.kubernetes.io/name: weave-backend
+  policyTypes: ["Ingress"]
+  ingress:
+    - from:
+        - namespaceSelector:
+            matchLabels:
+              kubernetes.io/metadata.name: weave-dev-ai-agent
+          podSelector:
+            matchLabels:
+              app.kubernetes.io/name: weave-ai-agent
+      ports:
+        - { protocol: TCP, port: 8080 }
+---
+# 4) backend → ai-agent(weave-dev-ai-agent) 분석 요청 (AI_SERVER_BASE_URL)
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: allow-backend-egress-to-ai-agent
+spec:
+  podSelector:
+    matchLabels:
+      app.kubernetes.io/name: weave-backend
+  policyTypes: ["Egress"]
+  egress:
+    - to:
+        - namespaceSelector:
+            matchLabels:
+              kubernetes.io/metadata.name: weave-dev-ai-agent
+          podSelector:
+            matchLabels:
+              app.kubernetes.io/name: weave-ai-agent
+      ports:
+        - { protocol: TCP, port: 8000 }

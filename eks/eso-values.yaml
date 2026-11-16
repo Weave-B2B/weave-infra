@@ -1,0 +1,12 @@
+# External Secrets Operator Helm 값 (차트 2.14.0)
+# 설치 위치: weave-system (ALB Controller와 같은 곳). Namespace는 helm 명령의 -n으로 정한다
+# 버전: 2026-11 기준 최신은 2.15.0(11/10 배포)이나, 배포 후 3주가 지난 2.14.0으로 고정한다
+#   helm repo add external-secrets https://charts.external-secrets.io
+#   helm upgrade --install external-secrets external-secrets/external-secrets -n weave-system --version 2.14.0 -f eks/eso-values.yaml
+# IAM: eks/iam/eso-secretsmanager-policy.json 을 Pod Identity로 아래 ServiceAccount에 연결한다
+
+installCRDs: true
+
+serviceAccount:
+  create: true
+  name: external-secrets # Pod Identity 연결과 이름이 같아야 한다

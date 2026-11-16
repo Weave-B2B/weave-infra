@@ -1,0 +1,96 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: weave-backend
+spec:
+  # replicas는 HPA가 정한다. 여기에 적으면 apply할 때마다 HPA 값을 덮어쓴다
+  revisionHistoryLimit: 5
+  strategy:
+    type: RollingUpdate
+    rollingUpdate:
+      maxSurge: 1
+      maxUnavailable: 0 # 새 Pod가 Ready가 된 뒤에 기존 Pod를 내린다
+  selector:
+    matchLabels:
+      app.kubernetes.io/name: weave-backend
+  template:
+    metadata:
+      labels:
+        app.kubernetes.io/name: weave-backend
+    spec:
+      serviceAccountName: weave-backend
+      # ALB 등록 해제(deregistration_delay)와 Spring graceful shutdown이 끝날 시간을 준다
+      terminationGracePeriodSeconds: 60
+      securityContext:
+        seccompProfile:
+          type: RuntimeDefault
+        # runAsNonRoot는 쓰지 않는다. 이미지의 USER가 이름(weave)이라 kubelet이 non-root인지 확인하지 못해 기동을 거부한다
+        # 이미지가 이미 weave 계정으로 실행된다. Dockerfile에서 숫자 UID를 쓰게 되면 runAsNonRoot: true를 켠다
+      topologySpreadConstraints:
+        # Pod가 2개일 때 AZ마다 나눈다. 1개뿐이거나 한 AZ가 꽉 차도 배포가 막히지 않도록 ScheduleAnyway
+        - maxSkew: 1
+          topologyKey: topology.kubernetes.io/zone
+          whenUnsatisfiable: ScheduleAnyway
+          labelSelector:
+            matchLabels:
+              app.kubernetes.io/name: weave-backend
+          matchLabelKeys:
+            - pod-template-hash
+      containers:
+        - name: backend
+          image: weave-backend # overlay의 images에서 ECR 주소와 태그로 바꾼다
+          ports:
+            - name: http
+              containerPort: 8080
+            - name: metrics # actuator(health, prometheus). MANAGEMENT_SERVER_PORT와 같아야 한다
+              containerPort: 8081
+          envFrom:
+            - configMapRef:
+                name: weave-backend-config # overlay의 configMapGenerator
+            - secretRef:
+                name: weave-backend-secret # overlay의 ExternalSecret이 만든다
+          # actuator는 8081(metrics)로 옮겼다. probe는 앱 포트(8080)의 /livez·/readyz를 본다
+          # (MANAGEMENT_ENDPOINT_HEALTH_PROBES_ADD_ADDITIONAL_PATHS=true. 8081만 살아 있고 앱이 죽은 경우를 잡기 위해)
+          startupProbe:
+            httpGet:
+              path: /livez
+              port: http
+            periodSeconds: 5
+            failureThreshold: 36 # 최대 3분까지 기동을 기다린다
+          livenessProbe:
+            httpGet:
+              path: /livez
+              port: http
+            periodSeconds: 10
+            failureThreshold: 3
+          readinessProbe:
+            httpGet:
+              path: /readyz
+              port: http
+            periodSeconds: 5
+            failureThreshold: 3
+          lifecycle:
+            preStop:
+              # ALB가 대상을 빼는 동안 요청을 계속 받는다. 바로 종료하면 그 사이 요청이 502가 된다
+              sleep:
+                seconds: 10
+          resources:
+            # 시작값이다. dev에 띄운 뒤 kubectl top pod로 실제 사용량을 보고 조정한다
+            # JVM heap은 Dockerfile의 -XX:MaxRAMPercentage=75.0에 따라 memory limit의 75%로 잡힌다
+            requests:
+              cpu: 250m
+              memory: 768Mi
+            limits:
+              memory: 1Gi # CPU limit은 두지 않는다 (JVM 기동 시 throttling 방지)
+          securityContext:
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
+            capabilities:
+              drop: ["ALL"]
+          volumeMounts:
+            - name: tmp
+              mountPath: /tmp # 루트 파일시스템이 읽기 전용이라 Tomcat 작업 폴더 등은 /tmp에 쓴다
+      volumes:
+        - name: tmp
+          emptyDir:
+            sizeLimit: 256Mi

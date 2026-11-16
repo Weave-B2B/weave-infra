@@ -1,0 +1,80 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: weave-ai-agent
+spec:
+  # replicas는 HPA가 정한다
+  revisionHistoryLimit: 5
+  strategy:
+    type: RollingUpdate
+    rollingUpdate:
+      maxSurge: 1
+      maxUnavailable: 0
+  selector:
+    matchLabels:
+      app.kubernetes.io/name: weave-ai-agent
+  template:
+    metadata:
+      labels:
+        app.kubernetes.io/name: weave-ai-agent
+    spec:
+      serviceAccountName: weave-ai-agent
+      # LLM 호출이 길게 걸릴 수 있어(LLM_READ_TIMEOUT_SEC 기본 50초) 처리 중인 요청이 끝날 시간을 준다
+      terminationGracePeriodSeconds: 60
+      securityContext:
+        seccompProfile:
+          type: RuntimeDefault
+        # runAsNonRoot는 쓰지 않는다 (이유는 backend deployment.yaml 참고)
+      topologySpreadConstraints:
+        - maxSkew: 1
+          topologyKey: topology.kubernetes.io/zone
+          whenUnsatisfiable: ScheduleAnyway
+          labelSelector:
+            matchLabels:
+              app.kubernetes.io/name: weave-ai-agent
+          matchLabelKeys:
+            - pod-template-hash
+      containers:
+        - name: ai-agent
+          image: weave-ai-agent # overlay의 images에서 ECR 주소와 태그로 바꾼다
+          ports:
+            - name: http
+              containerPort: 8000
+          envFrom:
+            - configMapRef:
+                name: weave-ai-agent-config
+            - secretRef:
+                name: weave-ai-agent-secret
+          # GET /health: 로그인 없이 200 {"status":"ok"}
+          startupProbe:
+            httpGet:
+              path: /health
+              port: http
+            periodSeconds: 5
+            failureThreshold: 24 # 최대 2분
+          livenessProbe:
+            httpGet:
+              path: /health
+              port: http
+            periodSeconds: 10
+            failureThreshold: 3
+          readinessProbe:
+            httpGet:
+              path: /health
+              port: http
+            periodSeconds: 5
+            failureThreshold: 3
+          resources:
+            # 시작값이다. 임베딩 모델·색인을 메모리에 올리게 되면 다시 잡는다
+            requests:
+              cpu: 250m
+              memory: 512Mi
+            limits:
+              memory: 1Gi
+          securityContext:
+            allowPrivilegeEscalation: false
+            # 실행 중 .prototype-*, data/index 등에 파일을 쓰고, 라이브러리가 어디에 쓰는지 아직 다 확인하지 못해 끄지 않는다
+            # 여기 쓴 파일은 Pod가 재시작되면 사라지고, Pod끼리 공유되지 않는다 (상태는 RDS로 옮길 예정)
+            readOnlyRootFilesystem: false
+            capabilities:
+              drop: ["ALL"]

@@ -1,0 +1,13 @@
+apiVersion: v1
+kind: Service
+metadata:
+  name: weave-ai-agent
+spec:
+  # 외부에 노출하지 않는다 (Ingress 없음). 클러스터 안에서만 weave-ai-agent:8000으로 접근
+  type: ClusterIP
+  selector:
+    app.kubernetes.io/name: weave-ai-agent
+  ports:
+    - name: http
+      port: 8000
+      targetPort: http

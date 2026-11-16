@@ -1,0 +1,8 @@
+apiVersion: v1
+kind: Namespace
+metadata:
+  name: weave-dev-backend
+  labels:
+    # ALB Controller가 새 Pod를 ALB 대상에 등록하고 health check를 통과한 뒤에 Ready로 만든다
+    # 롤링 업데이트 중 ALB에 아직 등록되지 않은 Pod만 남아 요청이 끊기는 것을 막는다
+    elbv2.k8s.aws/pod-readiness-gate-inject: enabled

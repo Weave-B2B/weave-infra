@@ -1,0 +1,11 @@
+# 노드를 비울 때(노드 그룹 업데이트 등) 한 번에 1개까지만 내린다
+# Pod가 1개일 때는 보호 효과가 없지만, minAvailable: 1과 달리 노드 drain을 막지 않는다
+apiVersion: policy/v1
+kind: PodDisruptionBudget
+metadata:
+  name: weave-backend
+spec:
+  maxUnavailable: 1
+  selector:
+    matchLabels:
+      app.kubernetes.io/name: weave-backend

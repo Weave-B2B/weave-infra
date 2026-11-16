@@ -1,0 +1,17 @@
+apiVersion: v1
+kind: Service
+metadata:
+  name: weave-backend
+spec:
+  # 외부 노출은 Ingress(ALB, target-type ip)가 맡는다. ALB가 Pod IP로 직접 보내므로 ClusterIP면 된다
+  type: ClusterIP
+  selector:
+    app.kubernetes.io/name: weave-backend
+  ports:
+    - name: http
+      port: 8080
+      targetPort: http
+    # Prometheus 수집용 (/actuator/prometheus). Ingress는 http 포트만 쓰므로 외부로 노출되지 않는다
+    - name: metrics
+      port: 8081
+      targetPort: metrics
