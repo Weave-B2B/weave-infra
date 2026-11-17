@@ -1,0 +1,23 @@
+{
+  "Version": "2012-10-17",
+  "Statement": [
+    {
+      "Sid": "FrontendBucketList",
+      "Effect": "Allow",
+      "Action": ["s3:ListBucket"],
+      "Resource": "arn:aws:s3:::weave-dev-frontend-054554729280-ap-northeast-2-an"
+    },
+    {
+      "Sid": "FrontendObjectWrite",
+      "Effect": "Allow",
+      "Action": ["s3:PutObject", "s3:DeleteObject"],
+      "Resource": "arn:aws:s3:::weave-dev-frontend-054554729280-ap-northeast-2-an/*"
+    },
+    {
+      "Sid": "FrontendCacheInvalidation",
+      "Effect": "Allow",
+      "Action": ["cloudfront:CreateInvalidation", "cloudfront:GetInvalidation"],
+      "Resource": "arn:aws:cloudfront::054554729280:distribution/E12S57CXOLJEDK"
+    }
+  ]
+}
