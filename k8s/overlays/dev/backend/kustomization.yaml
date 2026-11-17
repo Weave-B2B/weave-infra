@@ -12,8 +12,7 @@ resources:
   - secret-store.yaml
   - external-secret.yaml
   - network-policy.yaml
-  # ingress.yaml은 ①(네트워크) 담당에게 넘길 초안이라 아직 배포 목록에 넣지 않는다
-  # ① 쪽에서 허용 IP·HTTPS·도메인·alb-test 정리를 정한 뒤에 추가한다
+  - ingress.yaml
 
 # 태그는 CI가 ECR에 올린 dev-<커밋 SHA 7자리>로 바꾼다
 #   cd k8s/overlays/dev/backend && kustomize edit set image weave-backend=<ECR 주소>/weave-backend:dev-<SHA>
