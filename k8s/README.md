@@ -61,7 +61,11 @@ kubectl kustomize k8s/overlays/dev/backend   # 앱 하나만
    - `overlays/dev/<앱>/network-policy.yaml`: VPC CIDR (`10.0.0.0/16`), 상대 앱 네임스페이스 이름
 7. **Ingress (① 담당)**: `overlays/dev/backend/ingress.yaml`이 ALB(`weave-shared-alb`)를 만듭니다. 2026-11-17부터 `resources`에 들어 있고, ALB는 CloudFront에서 오는 요청만 받습니다(prefix list). 브라우저에서는 CloudFront 주소의 `/api/...`로 백엔드를 부릅니다. Ingress 설정을 바꿀 때는 ①과 맞춥니다.
 8. **적용**: `kubectl diff -k k8s/overlays/dev`로 바뀌는 것을 본 뒤 `kubectl apply -k k8s/overlays/dev` (Ingress 포함. ALB로 직접 접속은 막혀 있으므로 Pod 단독 확인은 `kubectl port-forward`)
-9. **DB 스키마**: backend가 처음 뜨면 dev는 `ddl-auto=update`로 테이블이 만들어집니다. 그다음 `weave-backend/src/main/resources/db/manual/*.sql`을 파일 이름 순서대로 RDS에 적용합니다 (Flyway 도입 전까지).
+9. **DB 스키마**: Flyway(`weave-backend/src/main/resources/db/migration`)가 정본입니다. 앱은 `ddl-auto=validate`로 일치만 검사합니다.
+   - 이미 테이블이 있는 dev RDS는 **기존 데이터를 유지한 채** `baseline-version: 0`(빈 `V0__noop.sql`)로 baseline을 기록하고, V1이 빠진 객체만 만듭니다.
+   - 배포 전 `weave-backend/docs/migrations/2026-11-17-rds-baseline-audit.sql`(읽기 전용)로 V1과 실제 스키마 차이를 점검합니다.
+   - RDS 스냅샷 → 점검 → 배포 → `flyway_schema_history`(rank 1 = BASELINE version 0, rank 2 = version 1) 확인 순서를 따릅니다 (`weave-backend/docs/migrations/README.md`).
+   - `db/manual/*.sql`은 이력 보관용이며 다시 실행하지 않습니다.
 
 ## 상태 확인
 
