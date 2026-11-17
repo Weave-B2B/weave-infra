@@ -1,0 +1,21 @@
+{
+  "controller": {
+    "replicaCount": 2,
+    "topologySpreadConstraints": [
+      {
+        "maxSkew": 1,
+        "minDomains": 2,
+        "topologyKey": "topology.kubernetes.io/zone",
+        "whenUnsatisfiable": "DoNotSchedule",
+        "labelSelector": {
+          "matchLabels": {
+            "app": "ebs-csi-controller"
+          }
+        },
+        "matchLabelKeys": [
+          "pod-template-hash"
+        ]
+      }
+    ]
+  }
+}
