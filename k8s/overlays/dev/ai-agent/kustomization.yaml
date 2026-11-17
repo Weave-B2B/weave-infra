@@ -1,0 +1,27 @@
+# dev ai-agent (네임스페이스 weave-dev-ai-agent)
+# 확인: kubectl kustomize k8s/overlays/dev/ai-agent
+apiVersion: kustomize.config.k8s.io/v1beta1
+kind: Kustomization
+
+namespace: weave-dev-ai-agent
+
+resources:
+  - namespace.yaml
+  - ../../../base/common
+  - ../../../base/ai-agent
+  - secret-store.yaml
+  - external-secret.yaml
+  - network-policy.yaml
+
+# 태그는 CI가 ECR에 올린 dev-<커밋 SHA 7자리>로 바꾼다
+#   cd k8s/overlays/dev/ai-agent && kustomize edit set image weave-ai-agent=<ECR 주소>/weave-ai-agent:dev-<SHA>
+images:
+  - name: weave-ai-agent
+    newName: 054554729280.dkr.ecr.ap-northeast-2.amazonaws.com/weave-ai-agent
+    newTag: dev-4d0ae9e
+
+# 비밀이 아닌 설정값. 내용이 바뀌면 ConfigMap 이름 뒤 해시가 바뀌어 Pod가 자동으로 다시 뜬다
+configMapGenerator:
+  - name: weave-ai-agent-config
+    envs:
+      - config.env

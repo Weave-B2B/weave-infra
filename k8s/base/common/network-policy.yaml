@@ -1,0 +1,58 @@
+# 네임스페이스 안의 모든 Pod는 기본으로 들어오고 나가는 통신을 막고, 필요한 것만 연다
+# vpc-cni 애드온의 enableNetworkPolicy로 동작한다 (eks/cluster.yaml)
+#
+# 규칙 위치
+#   여기(base/common)              : 모든 앱 네임스페이스 공통 (기본 차단, DNS, AWS 443)
+#   base/<앱>/network-policy.yaml   : 앱별 공통 (monitoring 수집 허용)
+#   overlays/<환경>/<앱>/network-policy.yaml : 환경마다 다른 것 (VPC CIDR, RDS, 상대 앱 네임스페이스 이름)
+
+# 1) 기본 차단
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: default-deny-all
+spec:
+  podSelector: {}
+  policyTypes: ["Ingress", "Egress"]
+---
+# 2) 모든 Pod → CoreDNS (이름 조회)
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: allow-dns-egress
+spec:
+  podSelector: {}
+  policyTypes: ["Egress"]
+  egress:
+    - to:
+        - namespaceSelector:
+            matchLabels:
+              kubernetes.io/metadata.name: kube-system
+          podSelector:
+            matchLabels:
+              k8s-app: kube-dns
+      ports:
+        - { protocol: UDP, port: 53 }
+        - { protocol: TCP, port: 53 }
+---
+# 3) 모든 Pod → AWS API (HTTPS)와 Pod Identity Agent
+#    S3·Bedrock·Google 인증서·LLM API 등 외부 주소가 고정되어 있지 않아 443은 전체로 연다
+#    169.254.170.23:80 은 EKS Pod Identity Agent 주소. 막히면 AWS SDK가 자격 증명을 받지 못한다
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: allow-aws-egress
+spec:
+  podSelector: {}
+  policyTypes: ["Egress"]
+  egress:
+    - to:
+        - ipBlock:
+            cidr: 0.0.0.0/0
+      ports:
+        - { protocol: TCP, port: 443 }
+    - to:
+        - ipBlock:
+            cidr: 169.254.170.23/32
+      ports:
+        - { protocol: TCP, port: 80 }

@@ -1,0 +1,35 @@
+# backend만 ALB로 노출한다(/api → Service http 8080). ai-agent, 8081, /actuator는 노출하지 않는다
+# ALB는 CloudFront에서 오는 요청만 받는다(2026-11-17부터). CloudFront가 연결되기 전에는 아무도 들어오지 못한다
+# ALB로 직접 시험할 때만 내 IP를 잠깐 넣는다. 코드에는 남기지 않는다:
+#   kubectl annotate ingress weave-backend -n weave-dev-backend alb.ingress.kubernetes.io/inbound-cidrs=<내 IP>/32 --overwrite
+#   시험 후 삭제: kubectl annotate ingress weave-backend -n weave-dev-backend alb.ingress.kubernetes.io/inbound-cidrs-
+#
+# TODO) 도메인 결정 후: HTTPS:443만, certificate-arn, ssl-policy, host: origin-api.<도메인> (prefix list 유지)
+apiVersion: networking.k8s.io/v1
+kind: Ingress
+metadata:
+  name: weave-backend
+  annotations:
+    # dev·main(prod)이 ALB 하나를 공유한다. 아래 셋 중 하나를 바꾸면 ALB가 새로 생기고 주소가 바뀐다
+    alb.ingress.kubernetes.io/group.name: weave-shared
+    alb.ingress.kubernetes.io/load-balancer-name: weave-shared-alb
+    alb.ingress.kubernetes.io/scheme: internet-facing
+    alb.ingress.kubernetes.io/target-type: ip
+    alb.ingress.kubernetes.io/listen-ports: '[{"HTTP":80}]'
+    # CloudFront(com.amazonaws.global.cloudfront.origin-facing)에서 오는 요청만 받는다
+    alb.ingress.kubernetes.io/security-group-prefix-lists: pl-22a6434b
+    # 8081은 NetworkPolicy로 막혀 있어 앱 포트의 /readyz를 쓴다
+    alb.ingress.kubernetes.io/healthcheck-path: /readyz
+    alb.ingress.kubernetes.io/target-group-attributes: deregistration_delay.timeout_seconds=30
+spec:
+  ingressClassName: alb
+  rules:
+    - http:
+        paths:
+          - path: /api
+            pathType: Prefix
+            backend:
+              service:
+                name: weave-backend
+                port:
+                  name: http

@@ -1,0 +1,16 @@
+# dev 환경: backend와 ai-agent를 각자 네임스페이스에 둔다
+#   backend  → weave-dev-backend   (overlays/dev/backend)
+#   ai-agent → weave-dev-ai-agent  (overlays/dev/ai-agent)
+# 이 파일은 두 개를 묶기만 한다. 한 번에 확인·적용할 때 쓴다
+#
+# 확인: kubectl kustomize k8s/overlays/dev
+# 미리보기: kubectl diff -k k8s/overlays/dev
+# 적용(사용자가 직접): kubectl apply -k k8s/overlays/dev
+#   하나만 적용할 때: kubectl apply -k k8s/overlays/dev/backend
+# 적용 전 준비 사항과 순서는 k8s/README.md 참고
+apiVersion: kustomize.config.k8s.io/v1beta1
+kind: Kustomization
+
+resources:
+  - backend
+  - ai-agent

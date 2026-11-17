@@ -1,0 +1,19 @@
+{
+  "Version": "2012-10-17",
+  "Statement": [
+    {
+      "Sid": "GitHubActionsFrontendDev",
+      "Effect": "Allow",
+      "Principal": {
+        "Federated": "arn:aws:iam::054554729280:oidc-provider/token.actions.githubusercontent.com"
+      },
+      "Action": "sts:AssumeRoleWithWebIdentity",
+      "Condition": {
+        "StringEquals": {
+          "token.actions.githubusercontent.com:aud": "sts.amazonaws.com",
+          "token.actions.githubusercontent.com:sub": "repo:Weave-B2B@344709034/weave-frontend@1442694307:ref:refs/heads/dev"
+        }
+      }
+    }
+  ]
+}

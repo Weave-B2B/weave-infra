@@ -1,0 +1,21 @@
+# 노드 용량 제약은 backend hpa.yaml 참고
+# 주의: 지금은 실행 상태 일부를 Pod 안 파일에 쓴다. 2개로 늘어나면 Pod마다 상태가 달라질 수 있다
+#       상태를 RDS(VECTOR_STORE=pgvector 등)로 옮기기 전에 문제가 보이면 maxReplicas를 1로 내린다
+apiVersion: autoscaling/v2
+kind: HorizontalPodAutoscaler
+metadata:
+  name: weave-ai-agent
+spec:
+  scaleTargetRef:
+    apiVersion: apps/v1
+    kind: Deployment
+    name: weave-ai-agent
+  minReplicas: 1
+  maxReplicas: 1
+  metrics:
+    - type: Resource
+      resource:
+        name: cpu
+        target:
+          type: Utilization
+          averageUtilization: 70
