@@ -1,0 +1,46 @@
+replicas: 1
+
+serviceAccount:
+  create: true
+  name: weave-tempo
+
+service:
+  type: ClusterIP
+
+tempo:
+  retention: 168h
+
+  resources:
+    requests:
+      cpu: 100m
+      memory: 256Mi
+    limits:
+      cpu: 500m
+      memory: 768Mi
+
+  metricsGenerator:
+    enabled: false
+
+  storage:
+    trace:
+      backend: s3
+      s3:
+        bucket: YOUR_TEMPO_BUCKET_NAME
+        endpoint: s3.ap-northeast-2.amazonaws.com
+        region: ap-northeast-2
+        insecure: false
+      wal:
+        path: /var/tempo/wal
+
+  querier:
+    max_concurrent_queries: 2
+
+tempoQuery:
+  enabled: false
+
+persistence:
+  enabled: true
+  storageClassName: observability-gp3
+  accessModes:
+    - ReadWriteOnce
+  size: 5Gi

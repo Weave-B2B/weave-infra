@@ -13,3 +13,7 @@
 # OS
 .DS_Store
 Thumbs.db
+
+# Local observability configuration
+/eks/observability/loki-values.yaml
+/eks/observability/tempo-values.yaml
