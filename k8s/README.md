@@ -18,7 +18,7 @@ k8s/
     ai-agent/               # 위와 같은 구성
   overlays/dev/
     kustomization.yaml      # backend, ai-agent를 묶기만 함 (한 번에 확인·적용)
-    backend/                # 네임스페이스, 이미지 태그, config.env, SecretStore, ExternalSecret, NetworkPolicy, ingress.yaml(초안)
+    backend/                # 네임스페이스, 이미지 태그, config.env, SecretStore, ExternalSecret, NetworkPolicy, ingress.yaml
     ai-agent/               # 위와 같은 구성 (Ingress 없음)
 eks/
   eso-values.yaml           # External Secrets Operator Helm 값
@@ -59,8 +59,8 @@ kubectl kustomize k8s/overlays/dev/backend   # 앱 하나만
 6. **환경 값 확인**
    - `overlays/dev/<앱>/kustomization.yaml`: 이미지 태그 `dev-<SHA>`
    - `overlays/dev/<앱>/network-policy.yaml`: VPC CIDR (`10.0.0.0/16`), 상대 앱 네임스페이스 이름
-7. **Ingress (① 담당)**: `overlays/dev/backend/ingress.yaml`은 초안이라 배포 목록에서 빠져 있습니다. ①이 허용 IP·HTTPS·도메인·`eks/alb-test.yaml` 정리(같은 ALB 이름 `weave-dev-alb` 사용)를 정한 뒤 `resources`에 추가합니다.
-8. **적용**: `kubectl apply -k k8s/overlays/dev` (Ingress 없이 배포. 확인은 `kubectl port-forward`)
+7. **Ingress (① 담당)**: `overlays/dev/backend/ingress.yaml`이 ALB(`weave-shared-alb`)를 만듭니다. 2026-11-17부터 `resources`에 들어 있고, ALB는 CloudFront에서 오는 요청만 받습니다(prefix list). 브라우저에서는 CloudFront 주소의 `/api/...`로 백엔드를 부릅니다. Ingress 설정을 바꿀 때는 ①과 맞춥니다.
+8. **적용**: `kubectl diff -k k8s/overlays/dev`로 바뀌는 것을 본 뒤 `kubectl apply -k k8s/overlays/dev` (Ingress 포함. ALB로 직접 접속은 막혀 있으므로 Pod 단독 확인은 `kubectl port-forward`)
 9. **DB 스키마**: backend가 처음 뜨면 dev는 `ddl-auto=update`로 테이블이 만들어집니다. 그다음 `weave-backend/src/main/resources/db/manual/*.sql`을 파일 이름 순서대로 RDS에 적용합니다 (Flyway 도입 전까지).
 
 ## 상태 확인
