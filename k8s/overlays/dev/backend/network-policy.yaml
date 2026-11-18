@@ -2,12 +2,13 @@
 # 환경마다 다른 값이 들어간다: VPC CIDR, 상대 앱 네임스페이스 이름(weave-dev-ai-agent)
 # weave VPC(vpc-02a69be5a9724a659) CIDR: 10.0.0.0/16
 #
-# - ALB는 target-type ip라 Pod IP로 바로 들어온다. ALB 주소는 바뀌므로 VPC 대역으로 허용한다
-# - kubelet의 probe도 노드 IP(VPC 대역)에서 들어온다
-#   (vpc-cni 네트워크 정책이 kubelet probe를 따로 허용해 주는지는 확인하지 못했다. 그래서 명시적으로 연다)
+# - ALB는 target-type ip라 Pod IP로 바로 들어온다. ALB는 public subnet 2개 안에만 있으므로 그 대역만 허용한다
+#   (ALB IP는 바뀌어도 항상 이 두 서브넷 안에서 바뀐다. Pod·노드는 private-app subnet에 있어 이 대역에 들어오지 않는다)
+#   VPC 전체(10.0.0.0/16)를 열면 vpc-cni에서는 Pod IP도 이 대역이라 어느 네임스페이스의 Pod든 통과하므로 열지 않는다
+# - kubelet의 probe는 vpc-cni 정책 에이전트(v1.4.0)가 자동으로 통과시킨다 (deny-all만 건 Pod가 Ready 유지되는 것으로 확인)
 # - RDS는 private subnet 안에 있으므로 VPC 대역 5432로 연다. RDS 서브넷 CIDR을 알면 그 대역으로 좁힌다
 
-# 1) ALB·kubelet → backend 8080
+# 1) ALB → backend 8080
 apiVersion: networking.k8s.io/v1
 kind: NetworkPolicy
 metadata:
@@ -20,7 +21,9 @@ spec:
   ingress:
     - from:
         - ipBlock:
-            cidr: 10.0.0.0/16 # weave VPC
+            cidr: 10.0.0.0/20 # weave-dev-public-a (ALB)
+        - ipBlock:
+            cidr: 10.0.16.0/20 # weave-dev-public-c (ALB)
       ports:
         - { protocol: TCP, port: 8080 }
 ---
@@ -83,3 +86,21 @@ spec:
               app.kubernetes.io/name: weave-ai-agent
       ports:
         - { protocol: TCP, port: 8000 }
+---
+# 인증번호·비밀번호 재설정 메일 발송: Gmail SMTP(smtp.gmail.com:587, STARTTLS)
+# Gmail SMTP는 IP가 고정되지 않아 대상 IP를 좁힐 수 없다. 포트 587과 backend Pod로만 제한한다
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: allow-smtp-egress
+spec:
+  podSelector:
+    matchLabels:
+      app.kubernetes.io/name: weave-backend
+  policyTypes: ["Egress"]
+  egress:
+    - to:
+        - ipBlock:
+            cidr: 0.0.0.0/0
+      ports:
+        - { protocol: TCP, port: 587 }
