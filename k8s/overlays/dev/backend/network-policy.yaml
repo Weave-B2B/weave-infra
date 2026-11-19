@@ -104,3 +104,26 @@ spec:
             cidr: 0.0.0.0/0
       ports:
         - { protocol: TCP, port: 587 }
+---
+# backend → monitoring의 Alloy OTLP HTTP
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: allow-backend-egress-to-alloy
+spec:
+  podSelector:
+    matchLabels:
+      app.kubernetes.io/name: weave-backend
+  policyTypes: ["Egress"]
+  egress:
+    - to:
+        - namespaceSelector:
+            matchLabels:
+              kubernetes.io/metadata.name: monitoring
+          podSelector:
+            matchLabels:
+              app.kubernetes.io/name: alloy
+              app.kubernetes.io/instance: weave-alloy
+      ports:
+        - protocol: TCP
+          port: 4318
