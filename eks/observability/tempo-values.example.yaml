@@ -44,3 +44,5 @@ persistence:
   accessModes:
     - ReadWriteOnce
   size: 5Gi
+
+priorityClassName: weave-observability

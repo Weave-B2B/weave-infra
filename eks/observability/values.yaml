@@ -35,6 +35,7 @@ prometheus:
     retentionSize: "15GB"
     scrapeInterval: 30s
     evaluationInterval: 30s
+    priorityClassName: weave-observability
     resources:
       requests:
         cpu: 200m
@@ -58,6 +59,7 @@ grafana:
     type: ClusterIP
   ingress:
     enabled: false
+  priorityClassName: weave-observability
   persistence:
     enabled: true
     storageClassName: observability-gp3

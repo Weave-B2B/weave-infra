@@ -57,6 +57,7 @@ singleBinary:
     enabled: true
     storageClass: observability-gp3
     size: 5Gi
+  priorityClassName: weave-observability
 
 read:
   replicas: 0

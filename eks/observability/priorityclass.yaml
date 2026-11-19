@@ -1,0 +1,8 @@
+apiVersion: scheduling.k8s.io/v1
+kind: PriorityClass
+metadata:
+  name: weave-observability
+value: 10000
+globalDefault: false
+preemptionPolicy: PreemptLowerPriority
+description: "Priority for persistent observability workloads."
