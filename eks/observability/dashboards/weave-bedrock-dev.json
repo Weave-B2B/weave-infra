@@ -1,0 +1,1325 @@
+{
+  "apiVersion": "dashboard.grafana.app/v2",
+  "kind": "Dashboard",
+  "metadata": {
+    "name": "weave-bedrock-dev"
+  },
+  "spec": {
+    "annotations": [
+      {
+        "kind": "AnnotationQuery",
+        "spec": {
+          "builtIn": true,
+          "enable": true,
+          "hide": true,
+          "iconColor": "rgba(0, 211, 255, 1)",
+          "name": "Annotations & Alerts",
+          "query": {
+            "datasource": {
+              "name": "-- Grafana --"
+            },
+            "group": "grafana",
+            "kind": "DataQuery",
+            "spec": {},
+            "version": "v0"
+          }
+        }
+      }
+    ],
+    "cursorSync": "Off",
+    "description": "모델별 조회 기간 합계·호출 가중 평균 비교와 5분 구간별 기록. 텍스트 패널·희소 시계열 그래프는 제거했습니다. CLI·플레이그라운드·앱 호출이 포함될 수 있습니다.",
+    "editable": true,
+    "elements": {
+      "compare-1": {
+        "kind": "Panel",
+        "spec": {
+          "data": {
+            "kind": "QueryGroup",
+            "spec": {
+              "queries": [
+                {
+                  "kind": "PanelQuery",
+                  "spec": {
+                    "hidden": false,
+                    "query": {
+                      "datasource": {
+                        "name": "eg4r6nrmoh14wa"
+                      },
+                      "group": "cloudwatch",
+                      "kind": "DataQuery",
+                      "spec": {
+                        "dimensions": {
+                          "ModelId": "apac.amazon.nova-micro-v1:0"
+                        },
+                        "expression": "",
+                        "id": "",
+                        "label": "Nova Micro",
+                        "matchExact": true,
+                        "metricEditorMode": 0,
+                        "metricName": "Invocations",
+                        "metricQueryType": 0,
+                        "namespace": "AWS/Bedrock",
+                        "period": "300",
+                        "queryMode": "Metrics",
+                        "region": "ap-northeast-2",
+                        "statistic": "Sum"
+                      },
+                      "version": "v0"
+                    },
+                    "refId": "A"
+                  }
+                },
+                {
+                  "kind": "PanelQuery",
+                  "spec": {
+                    "hidden": false,
+                    "query": {
+                      "datasource": {
+                        "name": "eg4r6nrmoh14wa"
+                      },
+                      "group": "cloudwatch",
+                      "kind": "DataQuery",
+                      "spec": {
+                        "dimensions": {
+                          "ModelId": "global.anthropic.claude-haiku-4-5-20251001-v1:0"
+                        },
+                        "expression": "",
+                        "id": "",
+                        "label": "Claude Haiku 4.5",
+                        "matchExact": true,
+                        "metricEditorMode": 0,
+                        "metricName": "Invocations",
+                        "metricQueryType": 0,
+                        "namespace": "AWS/Bedrock",
+                        "period": "300",
+                        "queryMode": "Metrics",
+                        "region": "ap-northeast-2",
+                        "statistic": "Sum"
+                      },
+                      "version": "v0"
+                    },
+                    "refId": "B"
+                  }
+                }
+              ],
+              "queryOptions": {},
+              "transformations": []
+            }
+          },
+          "description": "모델별 조회 기간 비교입니다. CLI·플레이그라운드·앱 호출이 포함될 수 있습니다. 막대 길이는 값의 크기이지 사용 시간이 아닙니다. 데이터 없음은 UNKNOWN입니다. CloudWatch 조회 경계의 5분 집계 구간이 포함될 수 있습니다.",
+          "id": 1,
+          "links": [],
+          "title": "호출 수 · 조회 기간 합계",
+          "vizConfig": {
+            "kind": "VizConfig",
+            "group": "bargauge",
+            "version": "13.3.1",
+            "spec": {
+              "fieldConfig": {
+                "defaults": {
+                  "unit": "short",
+                  "min": 0,
+                  "noValue": "UNKNOWN",
+                  "color": {
+                    "mode": "palette-classic"
+                  }
+                },
+                "overrides": []
+              },
+              "options": {
+                "orientation": "horizontal",
+                "displayMode": "basic",
+                "showUnfilled": false,
+                "reduceOptions": {
+                  "values": false,
+                  "calcs": [
+                    "sum"
+                  ],
+                  "fields": ""
+                }
+              }
+            }
+          }
+        }
+      },
+      "history-1": {
+        "kind": "Panel",
+        "spec": {
+          "data": {
+            "kind": "QueryGroup",
+            "spec": {
+              "queries": [
+                {
+                  "kind": "PanelQuery",
+                  "spec": {
+                    "hidden": false,
+                    "query": {
+                      "datasource": {
+                        "name": "eg4r6nrmoh14wa"
+                      },
+                      "group": "cloudwatch",
+                      "kind": "DataQuery",
+                      "spec": {
+                        "dimensions": {
+                          "ModelId": "apac.amazon.nova-micro-v1:0"
+                        },
+                        "expression": "",
+                        "id": "",
+                        "label": "Nova Micro",
+                        "matchExact": true,
+                        "metricEditorMode": 0,
+                        "metricName": "Invocations",
+                        "metricQueryType": 0,
+                        "namespace": "AWS/Bedrock",
+                        "period": "300",
+                        "queryMode": "Metrics",
+                        "region": "ap-northeast-2",
+                        "statistic": "Sum"
+                      },
+                      "version": "v0"
+                    },
+                    "refId": "A"
+                  }
+                },
+                {
+                  "kind": "PanelQuery",
+                  "spec": {
+                    "hidden": false,
+                    "query": {
+                      "datasource": {
+                        "name": "eg4r6nrmoh14wa"
+                      },
+                      "group": "cloudwatch",
+                      "kind": "DataQuery",
+                      "spec": {
+                        "dimensions": {
+                          "ModelId": "global.anthropic.claude-haiku-4-5-20251001-v1:0"
+                        },
+                        "expression": "",
+                        "id": "",
+                        "label": "Claude Haiku 4.5",
+                        "matchExact": true,
+                        "metricEditorMode": 0,
+                        "metricName": "Invocations",
+                        "metricQueryType": 0,
+                        "namespace": "AWS/Bedrock",
+                        "period": "300",
+                        "queryMode": "Metrics",
+                        "region": "ap-northeast-2",
+                        "statistic": "Sum"
+                      },
+                      "version": "v0"
+                    },
+                    "refId": "B"
+                  }
+                }
+              ],
+              "queryOptions": {},
+              "transformations": [
+                {
+                  "kind": "Transformation",
+                  "group": "seriesToRows",
+                  "spec": {
+                    "options": {}
+                  }
+                }
+              ]
+            }
+          },
+          "description": "각 CloudWatch 집계 구간의 호출 수입니다. 선택 기간 전체 누적이나 앱 전용 호출 수가 아닙니다. CLI·플레이그라운드·앱 등 같은 계정/리전/모델의 호출이 포함될 수 있습니다. 호출이 없으면 데이터가 없을 수 있습니다. 점의 가로 위치는 집계 시각이고 높이는 해당 5분 구간의 값입니다. 점 사이의 연속적인 사용을 의미하지 않습니다.",
+          "id": 11,
+          "links": [],
+          "title": "호출 수 · 시간별 기록",
+          "vizConfig": {
+            "kind": "VizConfig",
+            "group": "table",
+            "version": "13.3.1",
+            "spec": {
+              "fieldConfig": {
+                "defaults": {
+                  "unit": "short",
+                  "noValue": "UNKNOWN",
+                  "custom": {
+                    "align": "auto",
+                    "cellOptions": {
+                      "type": "auto"
+                    },
+                    "filterable": true
+                  }
+                },
+                "overrides": [
+                  {
+                    "matcher": {
+                      "id": "byName",
+                      "options": "Time"
+                    },
+                    "properties": [
+                      {
+                        "id": "unit",
+                        "value": "dateTimeAsIso"
+                      },
+                      {
+                        "id": "custom.width",
+                        "value": 200
+                      }
+                    ]
+                  }
+                ]
+              },
+              "options": {
+                "showHeader": true,
+                "cellHeight": "sm",
+                "sortBy": [
+                  {
+                    "displayName": "Time",
+                    "desc": true
+                  }
+                ],
+                "footer": {
+                  "show": false
+                }
+              }
+            }
+          }
+        }
+      },
+      "compare-2": {
+        "kind": "Panel",
+        "spec": {
+          "data": {
+            "kind": "QueryGroup",
+            "spec": {
+              "queries": [
+                {
+                  "kind": "PanelQuery",
+                  "spec": {
+                    "hidden": false,
+                    "query": {
+                      "datasource": {
+                        "name": "eg4r6nrmoh14wa"
+                      },
+                      "group": "cloudwatch",
+                      "kind": "DataQuery",
+                      "spec": {
+                        "dimensions": {
+                          "ModelId": "apac.amazon.nova-micro-v1:0"
+                        },
+                        "expression": "",
+                        "id": "",
+                        "label": "Nova Micro",
+                        "matchExact": true,
+                        "metricEditorMode": 0,
+                        "metricName": "InputTokenCount",
+                        "metricQueryType": 0,
+                        "namespace": "AWS/Bedrock",
+                        "period": "300",
+                        "queryMode": "Metrics",
+                        "region": "ap-northeast-2",
+                        "statistic": "Sum"
+                      },
+                      "version": "v0"
+                    },
+                    "refId": "A"
+                  }
+                },
+                {
+                  "kind": "PanelQuery",
+                  "spec": {
+                    "hidden": false,
+                    "query": {
+                      "datasource": {
+                        "name": "eg4r6nrmoh14wa"
+                      },
+                      "group": "cloudwatch",
+                      "kind": "DataQuery",
+                      "spec": {
+                        "dimensions": {
+                          "ModelId": "global.anthropic.claude-haiku-4-5-20251001-v1:0"
+                        },
+                        "expression": "",
+                        "id": "",
+                        "label": "Claude Haiku 4.5",
+                        "matchExact": true,
+                        "metricEditorMode": 0,
+                        "metricName": "InputTokenCount",
+                        "metricQueryType": 0,
+                        "namespace": "AWS/Bedrock",
+                        "period": "300",
+                        "queryMode": "Metrics",
+                        "region": "ap-northeast-2",
+                        "statistic": "Sum"
+                      },
+                      "version": "v0"
+                    },
+                    "refId": "B"
+                  }
+                }
+              ],
+              "queryOptions": {},
+              "transformations": []
+            }
+          },
+          "description": "모델별 조회 기간 비교입니다. CLI·플레이그라운드·앱 호출이 포함될 수 있습니다. 막대 길이는 값의 크기이지 사용 시간이 아닙니다. 데이터 없음은 UNKNOWN입니다. CloudWatch 조회 경계의 5분 집계 구간이 포함될 수 있습니다.",
+          "id": 2,
+          "links": [],
+          "title": "입력 토큰 · 조회 기간 합계",
+          "vizConfig": {
+            "kind": "VizConfig",
+            "group": "bargauge",
+            "version": "13.3.1",
+            "spec": {
+              "fieldConfig": {
+                "defaults": {
+                  "unit": "short",
+                  "min": 0,
+                  "noValue": "UNKNOWN",
+                  "color": {
+                    "mode": "palette-classic"
+                  }
+                },
+                "overrides": []
+              },
+              "options": {
+                "orientation": "horizontal",
+                "displayMode": "basic",
+                "showUnfilled": false,
+                "reduceOptions": {
+                  "values": false,
+                  "calcs": [
+                    "sum"
+                  ],
+                  "fields": ""
+                }
+              }
+            }
+          }
+        }
+      },
+      "history-2": {
+        "kind": "Panel",
+        "spec": {
+          "data": {
+            "kind": "QueryGroup",
+            "spec": {
+              "queries": [
+                {
+                  "kind": "PanelQuery",
+                  "spec": {
+                    "hidden": false,
+                    "query": {
+                      "datasource": {
+                        "name": "eg4r6nrmoh14wa"
+                      },
+                      "group": "cloudwatch",
+                      "kind": "DataQuery",
+                      "spec": {
+                        "dimensions": {
+                          "ModelId": "apac.amazon.nova-micro-v1:0"
+                        },
+                        "expression": "",
+                        "id": "",
+                        "label": "Nova Micro",
+                        "matchExact": true,
+                        "metricEditorMode": 0,
+                        "metricName": "InputTokenCount",
+                        "metricQueryType": 0,
+                        "namespace": "AWS/Bedrock",
+                        "period": "300",
+                        "queryMode": "Metrics",
+                        "region": "ap-northeast-2",
+                        "statistic": "Sum"
+                      },
+                      "version": "v0"
+                    },
+                    "refId": "A"
+                  }
+                },
+                {
+                  "kind": "PanelQuery",
+                  "spec": {
+                    "hidden": false,
+                    "query": {
+                      "datasource": {
+                        "name": "eg4r6nrmoh14wa"
+                      },
+                      "group": "cloudwatch",
+                      "kind": "DataQuery",
+                      "spec": {
+                        "dimensions": {
+                          "ModelId": "global.anthropic.claude-haiku-4-5-20251001-v1:0"
+                        },
+                        "expression": "",
+                        "id": "",
+                        "label": "Claude Haiku 4.5",
+                        "matchExact": true,
+                        "metricEditorMode": 0,
+                        "metricName": "InputTokenCount",
+                        "metricQueryType": 0,
+                        "namespace": "AWS/Bedrock",
+                        "period": "300",
+                        "queryMode": "Metrics",
+                        "region": "ap-northeast-2",
+                        "statistic": "Sum"
+                      },
+                      "version": "v0"
+                    },
+                    "refId": "B"
+                  }
+                }
+              ],
+              "queryOptions": {},
+              "transformations": [
+                {
+                  "kind": "Transformation",
+                  "group": "seriesToRows",
+                  "spec": {
+                    "options": {}
+                  }
+                }
+              ]
+            }
+          },
+          "description": "각 집계 구간의 입력 토큰 합계입니다. CLI·플레이그라운드·앱 등 같은 계정/리전/모델의 호출이 포함될 수 있습니다. 호출이 없으면 데이터가 없을 수 있습니다. 점의 가로 위치는 집계 시각이고 높이는 해당 5분 구간의 값입니다. 점 사이의 연속적인 사용을 의미하지 않습니다.",
+          "id": 12,
+          "links": [],
+          "title": "입력 토큰 · 시간별 기록",
+          "vizConfig": {
+            "kind": "VizConfig",
+            "group": "table",
+            "version": "13.3.1",
+            "spec": {
+              "fieldConfig": {
+                "defaults": {
+                  "unit": "short",
+                  "noValue": "UNKNOWN",
+                  "custom": {
+                    "align": "auto",
+                    "cellOptions": {
+                      "type": "auto"
+                    },
+                    "filterable": true
+                  }
+                },
+                "overrides": [
+                  {
+                    "matcher": {
+                      "id": "byName",
+                      "options": "Time"
+                    },
+                    "properties": [
+                      {
+                        "id": "unit",
+                        "value": "dateTimeAsIso"
+                      },
+                      {
+                        "id": "custom.width",
+                        "value": 200
+                      }
+                    ]
+                  }
+                ]
+              },
+              "options": {
+                "showHeader": true,
+                "cellHeight": "sm",
+                "sortBy": [
+                  {
+                    "displayName": "Time",
+                    "desc": true
+                  }
+                ],
+                "footer": {
+                  "show": false
+                }
+              }
+            }
+          }
+        }
+      },
+      "compare-3": {
+        "kind": "Panel",
+        "spec": {
+          "data": {
+            "kind": "QueryGroup",
+            "spec": {
+              "queries": [
+                {
+                  "kind": "PanelQuery",
+                  "spec": {
+                    "hidden": false,
+                    "query": {
+                      "datasource": {
+                        "name": "eg4r6nrmoh14wa"
+                      },
+                      "group": "cloudwatch",
+                      "kind": "DataQuery",
+                      "spec": {
+                        "dimensions": {
+                          "ModelId": "apac.amazon.nova-micro-v1:0"
+                        },
+                        "expression": "",
+                        "id": "",
+                        "label": "Nova Micro",
+                        "matchExact": true,
+                        "metricEditorMode": 0,
+                        "metricName": "OutputTokenCount",
+                        "metricQueryType": 0,
+                        "namespace": "AWS/Bedrock",
+                        "period": "300",
+                        "queryMode": "Metrics",
+                        "region": "ap-northeast-2",
+                        "statistic": "Sum"
+                      },
+                      "version": "v0"
+                    },
+                    "refId": "A"
+                  }
+                },
+                {
+                  "kind": "PanelQuery",
+                  "spec": {
+                    "hidden": false,
+                    "query": {
+                      "datasource": {
+                        "name": "eg4r6nrmoh14wa"
+                      },
+                      "group": "cloudwatch",
+                      "kind": "DataQuery",
+                      "spec": {
+                        "dimensions": {
+                          "ModelId": "global.anthropic.claude-haiku-4-5-20251001-v1:0"
+                        },
+                        "expression": "",
+                        "id": "",
+                        "label": "Claude Haiku 4.5",
+                        "matchExact": true,
+                        "metricEditorMode": 0,
+                        "metricName": "OutputTokenCount",
+                        "metricQueryType": 0,
+                        "namespace": "AWS/Bedrock",
+                        "period": "300",
+                        "queryMode": "Metrics",
+                        "region": "ap-northeast-2",
+                        "statistic": "Sum"
+                      },
+                      "version": "v0"
+                    },
+                    "refId": "B"
+                  }
+                }
+              ],
+              "queryOptions": {},
+              "transformations": []
+            }
+          },
+          "description": "모델별 조회 기간 비교입니다. CLI·플레이그라운드·앱 호출이 포함될 수 있습니다. 막대 길이는 값의 크기이지 사용 시간이 아닙니다. 데이터 없음은 UNKNOWN입니다. CloudWatch 조회 경계의 5분 집계 구간이 포함될 수 있습니다.",
+          "id": 3,
+          "links": [],
+          "title": "출력 토큰 · 조회 기간 합계",
+          "vizConfig": {
+            "kind": "VizConfig",
+            "group": "bargauge",
+            "version": "13.3.1",
+            "spec": {
+              "fieldConfig": {
+                "defaults": {
+                  "unit": "short",
+                  "min": 0,
+                  "noValue": "UNKNOWN",
+                  "color": {
+                    "mode": "palette-classic"
+                  }
+                },
+                "overrides": []
+              },
+              "options": {
+                "orientation": "horizontal",
+                "displayMode": "basic",
+                "showUnfilled": false,
+                "reduceOptions": {
+                  "values": false,
+                  "calcs": [
+                    "sum"
+                  ],
+                  "fields": ""
+                }
+              }
+            }
+          }
+        }
+      },
+      "history-3": {
+        "kind": "Panel",
+        "spec": {
+          "data": {
+            "kind": "QueryGroup",
+            "spec": {
+              "queries": [
+                {
+                  "kind": "PanelQuery",
+                  "spec": {
+                    "hidden": false,
+                    "query": {
+                      "datasource": {
+                        "name": "eg4r6nrmoh14wa"
+                      },
+                      "group": "cloudwatch",
+                      "kind": "DataQuery",
+                      "spec": {
+                        "dimensions": {
+                          "ModelId": "apac.amazon.nova-micro-v1:0"
+                        },
+                        "expression": "",
+                        "id": "",
+                        "label": "Nova Micro",
+                        "matchExact": true,
+                        "metricEditorMode": 0,
+                        "metricName": "OutputTokenCount",
+                        "metricQueryType": 0,
+                        "namespace": "AWS/Bedrock",
+                        "period": "300",
+                        "queryMode": "Metrics",
+                        "region": "ap-northeast-2",
+                        "statistic": "Sum"
+                      },
+                      "version": "v0"
+                    },
+                    "refId": "A"
+                  }
+                },
+                {
+                  "kind": "PanelQuery",
+                  "spec": {
+                    "hidden": false,
+                    "query": {
+                      "datasource": {
+                        "name": "eg4r6nrmoh14wa"
+                      },
+                      "group": "cloudwatch",
+                      "kind": "DataQuery",
+                      "spec": {
+                        "dimensions": {
+                          "ModelId": "global.anthropic.claude-haiku-4-5-20251001-v1:0"
+                        },
+                        "expression": "",
+                        "id": "",
+                        "label": "Claude Haiku 4.5",
+                        "matchExact": true,
+                        "metricEditorMode": 0,
+                        "metricName": "OutputTokenCount",
+                        "metricQueryType": 0,
+                        "namespace": "AWS/Bedrock",
+                        "period": "300",
+                        "queryMode": "Metrics",
+                        "region": "ap-northeast-2",
+                        "statistic": "Sum"
+                      },
+                      "version": "v0"
+                    },
+                    "refId": "B"
+                  }
+                }
+              ],
+              "queryOptions": {},
+              "transformations": [
+                {
+                  "kind": "Transformation",
+                  "group": "seriesToRows",
+                  "spec": {
+                    "options": {}
+                  }
+                }
+              ]
+            }
+          },
+          "description": "각 집계 구간의 출력 토큰 합계입니다. CLI·플레이그라운드·앱 등 같은 계정/리전/모델의 호출이 포함될 수 있습니다. 호출이 없으면 데이터가 없을 수 있습니다. 점의 가로 위치는 집계 시각이고 높이는 해당 5분 구간의 값입니다. 점 사이의 연속적인 사용을 의미하지 않습니다.",
+          "id": 13,
+          "links": [],
+          "title": "출력 토큰 · 시간별 기록",
+          "vizConfig": {
+            "kind": "VizConfig",
+            "group": "table",
+            "version": "13.3.1",
+            "spec": {
+              "fieldConfig": {
+                "defaults": {
+                  "unit": "short",
+                  "noValue": "UNKNOWN",
+                  "custom": {
+                    "align": "auto",
+                    "cellOptions": {
+                      "type": "auto"
+                    },
+                    "filterable": true
+                  }
+                },
+                "overrides": [
+                  {
+                    "matcher": {
+                      "id": "byName",
+                      "options": "Time"
+                    },
+                    "properties": [
+                      {
+                        "id": "unit",
+                        "value": "dateTimeAsIso"
+                      },
+                      {
+                        "id": "custom.width",
+                        "value": 200
+                      }
+                    ]
+                  }
+                ]
+              },
+              "options": {
+                "showHeader": true,
+                "cellHeight": "sm",
+                "sortBy": [
+                  {
+                    "displayName": "Time",
+                    "desc": true
+                  }
+                ],
+                "footer": {
+                  "show": false
+                }
+              }
+            }
+          }
+        }
+      },
+      "compare-4": {
+        "kind": "Panel",
+        "spec": {
+          "data": {
+            "kind": "QueryGroup",
+            "spec": {
+              "queries": [
+                {
+                  "kind": "PanelQuery",
+                  "spec": {
+                    "hidden": true,
+                    "query": {
+                      "datasource": {
+                        "name": "eg4r6nrmoh14wa"
+                      },
+                      "group": "cloudwatch",
+                      "kind": "DataQuery",
+                      "spec": {
+                        "dimensions": {
+                          "ModelId": "apac.amazon.nova-micro-v1:0"
+                        },
+                        "expression": "",
+                        "id": "s0",
+                        "label": "Nova Micro",
+                        "matchExact": true,
+                        "metricEditorMode": 0,
+                        "metricName": "InvocationLatency",
+                        "metricQueryType": 0,
+                        "namespace": "AWS/Bedrock",
+                        "period": "300",
+                        "queryMode": "Metrics",
+                        "region": "ap-northeast-2",
+                        "statistic": "Sum"
+                      },
+                      "version": "v0"
+                    },
+                    "refId": "A"
+                  }
+                },
+                {
+                  "kind": "PanelQuery",
+                  "spec": {
+                    "hidden": true,
+                    "query": {
+                      "datasource": {
+                        "name": "eg4r6nrmoh14wa"
+                      },
+                      "group": "cloudwatch",
+                      "kind": "DataQuery",
+                      "spec": {
+                        "dimensions": {
+                          "ModelId": "apac.amazon.nova-micro-v1:0"
+                        },
+                        "expression": "",
+                        "id": "c0",
+                        "label": "Nova Micro",
+                        "matchExact": true,
+                        "metricEditorMode": 0,
+                        "metricName": "InvocationLatency",
+                        "metricQueryType": 0,
+                        "namespace": "AWS/Bedrock",
+                        "period": "300",
+                        "queryMode": "Metrics",
+                        "region": "ap-northeast-2",
+                        "statistic": "SampleCount"
+                      },
+                      "version": "v0"
+                    },
+                    "refId": "B"
+                  }
+                },
+                {
+                  "kind": "PanelQuery",
+                  "spec": {
+                    "hidden": false,
+                    "query": {
+                      "datasource": {
+                        "name": "eg4r6nrmoh14wa"
+                      },
+                      "group": "cloudwatch",
+                      "kind": "DataQuery",
+                      "spec": {
+                        "dimensions": {
+                          "ModelId": "apac.amazon.nova-micro-v1:0"
+                        },
+                        "expression": "TIME_SERIES(SUM(s0) / SUM(c0))",
+                        "id": "avg0",
+                        "label": "Nova Micro",
+                        "matchExact": true,
+                        "metricEditorMode": 1,
+                        "metricName": "InvocationLatency",
+                        "metricQueryType": 0,
+                        "namespace": "AWS/Bedrock",
+                        "period": "300",
+                        "queryMode": "Metrics",
+                        "region": "ap-northeast-2",
+                        "statistic": "Average"
+                      },
+                      "version": "v0"
+                    },
+                    "refId": "C"
+                  }
+                },
+                {
+                  "kind": "PanelQuery",
+                  "spec": {
+                    "hidden": true,
+                    "query": {
+                      "datasource": {
+                        "name": "eg4r6nrmoh14wa"
+                      },
+                      "group": "cloudwatch",
+                      "kind": "DataQuery",
+                      "spec": {
+                        "dimensions": {
+                          "ModelId": "global.anthropic.claude-haiku-4-5-20251001-v1:0"
+                        },
+                        "expression": "",
+                        "id": "s1",
+                        "label": "Claude Haiku 4.5",
+                        "matchExact": true,
+                        "metricEditorMode": 0,
+                        "metricName": "InvocationLatency",
+                        "metricQueryType": 0,
+                        "namespace": "AWS/Bedrock",
+                        "period": "300",
+                        "queryMode": "Metrics",
+                        "region": "ap-northeast-2",
+                        "statistic": "Sum"
+                      },
+                      "version": "v0"
+                    },
+                    "refId": "D"
+                  }
+                },
+                {
+                  "kind": "PanelQuery",
+                  "spec": {
+                    "hidden": true,
+                    "query": {
+                      "datasource": {
+                        "name": "eg4r6nrmoh14wa"
+                      },
+                      "group": "cloudwatch",
+                      "kind": "DataQuery",
+                      "spec": {
+                        "dimensions": {
+                          "ModelId": "global.anthropic.claude-haiku-4-5-20251001-v1:0"
+                        },
+                        "expression": "",
+                        "id": "c1",
+                        "label": "Claude Haiku 4.5",
+                        "matchExact": true,
+                        "metricEditorMode": 0,
+                        "metricName": "InvocationLatency",
+                        "metricQueryType": 0,
+                        "namespace": "AWS/Bedrock",
+                        "period": "300",
+                        "queryMode": "Metrics",
+                        "region": "ap-northeast-2",
+                        "statistic": "SampleCount"
+                      },
+                      "version": "v0"
+                    },
+                    "refId": "E"
+                  }
+                },
+                {
+                  "kind": "PanelQuery",
+                  "spec": {
+                    "hidden": false,
+                    "query": {
+                      "datasource": {
+                        "name": "eg4r6nrmoh14wa"
+                      },
+                      "group": "cloudwatch",
+                      "kind": "DataQuery",
+                      "spec": {
+                        "dimensions": {
+                          "ModelId": "global.anthropic.claude-haiku-4-5-20251001-v1:0"
+                        },
+                        "expression": "TIME_SERIES(SUM(s1) / SUM(c1))",
+                        "id": "avg1",
+                        "label": "Claude Haiku 4.5",
+                        "matchExact": true,
+                        "metricEditorMode": 1,
+                        "metricName": "InvocationLatency",
+                        "metricQueryType": 0,
+                        "namespace": "AWS/Bedrock",
+                        "period": "300",
+                        "queryMode": "Metrics",
+                        "region": "ap-northeast-2",
+                        "statistic": "Average"
+                      },
+                      "version": "v0"
+                    },
+                    "refId": "F"
+                  }
+                }
+              ],
+              "queryOptions": {},
+              "transformations": []
+            }
+          },
+          "description": "모델별 조회 기간 비교입니다. CLI·플레이그라운드·앱 호출이 포함될 수 있습니다. 막대 길이는 값의 크기이지 사용 시간이 아닙니다. 데이터 없음은 UNKNOWN입니다. CloudWatch 조회 경계의 5분 집계 구간이 포함될 수 있습니다. 지연은 InvocationLatency의 기간 Sum 합계 / SampleCount 합계로 계산합니다. 5분 Average를 단순 평균하지 않습니다. 모델 지연은 API 전체 처리 시간이나 첫 토큰 지연이 아닙니다.",
+          "id": 4,
+          "links": [],
+          "title": "모델 호출 지연 · 조회 기간 평균",
+          "vizConfig": {
+            "kind": "VizConfig",
+            "group": "bargauge",
+            "version": "13.3.1",
+            "spec": {
+              "fieldConfig": {
+                "defaults": {
+                  "unit": "ms",
+                  "min": 0,
+                  "noValue": "UNKNOWN",
+                  "color": {
+                    "mode": "palette-classic"
+                  }
+                },
+                "overrides": []
+              },
+              "options": {
+                "orientation": "horizontal",
+                "displayMode": "basic",
+                "showUnfilled": false,
+                "reduceOptions": {
+                  "values": false,
+                  "calcs": [
+                    "lastNotNull"
+                  ],
+                  "fields": ""
+                }
+              }
+            }
+          }
+        }
+      },
+      "history-4": {
+        "kind": "Panel",
+        "spec": {
+          "data": {
+            "kind": "QueryGroup",
+            "spec": {
+              "queries": [
+                {
+                  "kind": "PanelQuery",
+                  "spec": {
+                    "hidden": false,
+                    "query": {
+                      "datasource": {
+                        "name": "eg4r6nrmoh14wa"
+                      },
+                      "group": "cloudwatch",
+                      "kind": "DataQuery",
+                      "spec": {
+                        "dimensions": {
+                          "ModelId": "apac.amazon.nova-micro-v1:0"
+                        },
+                        "expression": "",
+                        "id": "",
+                        "label": "Nova Micro",
+                        "matchExact": true,
+                        "metricEditorMode": 0,
+                        "metricName": "InvocationLatency",
+                        "metricQueryType": 0,
+                        "namespace": "AWS/Bedrock",
+                        "period": "300",
+                        "queryMode": "Metrics",
+                        "region": "ap-northeast-2",
+                        "statistic": "Average"
+                      },
+                      "version": "v0"
+                    },
+                    "refId": "A"
+                  }
+                },
+                {
+                  "kind": "PanelQuery",
+                  "spec": {
+                    "hidden": false,
+                    "query": {
+                      "datasource": {
+                        "name": "eg4r6nrmoh14wa"
+                      },
+                      "group": "cloudwatch",
+                      "kind": "DataQuery",
+                      "spec": {
+                        "dimensions": {
+                          "ModelId": "global.anthropic.claude-haiku-4-5-20251001-v1:0"
+                        },
+                        "expression": "",
+                        "id": "",
+                        "label": "Claude Haiku 4.5",
+                        "matchExact": true,
+                        "metricEditorMode": 0,
+                        "metricName": "InvocationLatency",
+                        "metricQueryType": 0,
+                        "namespace": "AWS/Bedrock",
+                        "period": "300",
+                        "queryMode": "Metrics",
+                        "region": "ap-northeast-2",
+                        "statistic": "Average"
+                      },
+                      "version": "v0"
+                    },
+                    "refId": "B"
+                  }
+                }
+              ],
+              "queryOptions": {},
+              "transformations": [
+                {
+                  "kind": "Transformation",
+                  "group": "seriesToRows",
+                  "spec": {
+                    "options": {}
+                  }
+                }
+              ]
+            }
+          },
+          "description": "각 집계 구간의 평균 모델 호출 지연입니다. 전체 API 응답 시간이나 첫 토큰 지연과 다릅니다. CLI·플레이그라운드·앱 등 같은 계정/리전/모델의 호출이 포함될 수 있습니다. 호출이 없으면 데이터가 없을 수 있습니다. 점의 가로 위치는 집계 시각이고 높이는 해당 5분 구간의 값입니다. 점 사이의 연속적인 사용을 의미하지 않습니다.",
+          "id": 14,
+          "links": [],
+          "title": "모델 호출 지연 · 시간별 평균",
+          "vizConfig": {
+            "kind": "VizConfig",
+            "group": "table",
+            "version": "13.3.1",
+            "spec": {
+              "fieldConfig": {
+                "defaults": {
+                  "unit": "ms",
+                  "noValue": "UNKNOWN",
+                  "custom": {
+                    "align": "auto",
+                    "cellOptions": {
+                      "type": "auto"
+                    },
+                    "filterable": true
+                  }
+                },
+                "overrides": [
+                  {
+                    "matcher": {
+                      "id": "byName",
+                      "options": "Time"
+                    },
+                    "properties": [
+                      {
+                        "id": "unit",
+                        "value": "dateTimeAsIso"
+                      },
+                      {
+                        "id": "custom.width",
+                        "value": 200
+                      }
+                    ]
+                  }
+                ]
+              },
+              "options": {
+                "showHeader": true,
+                "cellHeight": "sm",
+                "sortBy": [
+                  {
+                    "displayName": "Time",
+                    "desc": true
+                  }
+                ],
+                "footer": {
+                  "show": false
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "layout": {
+      "kind": "GridLayout",
+      "spec": {
+        "items": [
+          {
+            "kind": "GridLayoutItem",
+            "spec": {
+              "element": {
+                "kind": "ElementReference",
+                "name": "compare-1"
+              },
+              "x": 0,
+              "y": 0,
+              "width": 12,
+              "height": 6
+            }
+          },
+          {
+            "kind": "GridLayoutItem",
+            "spec": {
+              "element": {
+                "kind": "ElementReference",
+                "name": "history-1"
+              },
+              "x": 0,
+              "y": 12,
+              "width": 12,
+              "height": 9
+            }
+          },
+          {
+            "kind": "GridLayoutItem",
+            "spec": {
+              "element": {
+                "kind": "ElementReference",
+                "name": "compare-2"
+              },
+              "x": 12,
+              "y": 0,
+              "width": 12,
+              "height": 6
+            }
+          },
+          {
+            "kind": "GridLayoutItem",
+            "spec": {
+              "element": {
+                "kind": "ElementReference",
+                "name": "history-2"
+              },
+              "x": 12,
+              "y": 12,
+              "width": 12,
+              "height": 9
+            }
+          },
+          {
+            "kind": "GridLayoutItem",
+            "spec": {
+              "element": {
+                "kind": "ElementReference",
+                "name": "compare-3"
+              },
+              "x": 0,
+              "y": 6,
+              "width": 12,
+              "height": 6
+            }
+          },
+          {
+            "kind": "GridLayoutItem",
+            "spec": {
+              "element": {
+                "kind": "ElementReference",
+                "name": "history-3"
+              },
+              "x": 0,
+              "y": 21,
+              "width": 12,
+              "height": 9
+            }
+          },
+          {
+            "kind": "GridLayoutItem",
+            "spec": {
+              "element": {
+                "kind": "ElementReference",
+                "name": "compare-4"
+              },
+              "x": 12,
+              "y": 6,
+              "width": 12,
+              "height": 6
+            }
+          },
+          {
+            "kind": "GridLayoutItem",
+            "spec": {
+              "element": {
+                "kind": "ElementReference",
+                "name": "history-4"
+              },
+              "x": 12,
+              "y": 21,
+              "width": 12,
+              "height": 9
+            }
+          }
+        ]
+      }
+    },
+    "links": [],
+    "liveNow": false,
+    "preferences": {
+      "layout": {
+        "kind": "GridLayout",
+        "spec": {
+          "items": []
+        }
+      }
+    },
+    "preload": false,
+    "tags": [
+      "weave",
+      "dev",
+      "bedrock",
+      "cloudwatch"
+    ],
+    "timeSettings": {
+      "autoRefresh": "",
+      "autoRefreshIntervals": [
+        "5s",
+        "10s",
+        "30s",
+        "1m",
+        "5m",
+        "15m",
+        "30m",
+        "1h",
+        "2h",
+        "1d"
+      ],
+      "fiscalYearStartMonth": 0,
+      "from": "now-6h",
+      "hideTimepicker": false,
+      "timezone": "browser",
+      "to": "now"
+    },
+    "title": "Weave Bedrock · Dev",
+    "variables": []
+  }
+}
