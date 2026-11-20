@@ -1,0 +1,1395 @@
+{
+  "__inputs": [
+    {
+      "name": "DS_PROMETHEUS",
+      "label": "EKS Prometheus",
+      "type": "datasource",
+      "pluginId": "prometheus",
+      "pluginName": "Prometheus",
+      "description": "EKS Prometheus를 선택하세요."
+    }
+  ],
+  "id": null,
+  "uid": "weave-overview-dev",
+  "title": "Weave Overview · Dev",
+  "description": "상태 → 수집 연결 → 사용자 영향 → 자원 여유 → 상세 탐색 순서로 읽는 운영 종합 현황. 업무 성공률과 외부 사용자 관점의 합성 검사는 아직 포함하지 않습니다.",
+  "schemaVersion": 39,
+  "version": 1,
+  "timezone": "browser",
+  "editable": true,
+  "refresh": "",
+  "time": {
+    "from": "now-1h",
+    "to": "now"
+  },
+  "tags": [
+    "weave",
+    "dev",
+    "overview"
+  ],
+  "annotations": {
+    "list": []
+  },
+  "templating": {
+    "list": []
+  },
+  "links": [
+    {
+      "title": "백엔드 상세",
+      "url": "/d/adsqf8w",
+      "type": "link",
+      "targetBlank": false,
+      "includeVars": false,
+      "keepTime": true
+    },
+    {
+      "title": "AI 상세",
+      "url": "/d/adl28l4",
+      "type": "link",
+      "targetBlank": false,
+      "includeVars": false,
+      "keepTime": true
+    },
+    {
+      "title": "인프라 상세",
+      "url": "/d/weave-infra-dev",
+      "type": "link",
+      "targetBlank": false,
+      "includeVars": false,
+      "keepTime": true
+    },
+    {
+      "title": "앱 로그",
+      "url": "/d/weave-app-logs-dev",
+      "type": "link",
+      "targetBlank": false,
+      "includeVars": false,
+      "keepTime": true
+    },
+    {
+      "title": "Bedrock",
+      "url": "/d/weave-bedrock-dev",
+      "type": "link",
+      "targetBlank": false,
+      "includeVars": false,
+      "keepTime": true
+    }
+  ],
+  "panels": [
+    {
+      "id": 1,
+      "type": "row",
+      "title": "1 · 서비스 준비 상태 — 업무 성공 여부와는 구분",
+      "collapsed": false,
+      "gridPos": {
+        "x": 0,
+        "y": 0,
+        "w": 24,
+        "h": 1
+      },
+      "panels": []
+    },
+    {
+      "id": 2,
+      "title": "백엔드 · 배포 Ready",
+      "description": "원하는 복제본 수가 1 이상이고 Available 복제본이 원하는 수 이상이면 준비됨입니다. API·업무 성공 여부는 아래 지표와 실제 호출로 확인합니다.",
+      "type": "stat",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "${DS_PROMETHEUS}"
+      },
+      "gridPos": {
+        "x": 0,
+        "y": 1,
+        "w": 6,
+        "h": 4
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "${DS_PROMETHEUS}"
+          },
+          "expr": "(max(kube_deployment_status_replicas_available{namespace=\"weave-dev-backend\",deployment=\"weave-backend\"}) >= bool max(kube_deployment_spec_replicas{namespace=\"weave-dev-backend\",deployment=\"weave-backend\"})) * (max(kube_deployment_spec_replicas{namespace=\"weave-dev-backend\",deployment=\"weave-backend\"}) > bool 0)",
+          "legendFormat": "{{namespace}}",
+          "range": false,
+          "instant": true,
+          "format": "time_series",
+          "editorMode": "code"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "short",
+          "min": 0,
+          "noValue": "미확인",
+          "color": {
+            "mode": "thresholds"
+          },
+          "mappings": [
+            {
+              "type": "value",
+              "options": {
+                "0": {
+                  "text": "NOT READY",
+                  "color": "red"
+                },
+                "1": {
+                  "text": "READY",
+                  "color": "green"
+                }
+              }
+            }
+          ],
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              {
+                "color": "red",
+                "value": null
+              },
+              {
+                "color": "green",
+                "value": 1
+              }
+            ]
+          }
+        },
+        "overrides": []
+      },
+      "options": {
+        "reduceOptions": {
+          "values": false,
+          "calcs": [
+            "lastNotNull"
+          ],
+          "fields": ""
+        },
+        "colorMode": "background",
+        "graphMode": "none",
+        "textMode": "auto",
+        "orientation": "auto"
+      },
+      "links": [
+        {
+          "title": "상세 보기",
+          "url": "/d/adsqf8w",
+          "targetBlank": false
+        }
+      ]
+    },
+    {
+      "id": 3,
+      "title": "AI · 배포 Ready",
+      "description": "원하는 복제본 수가 1 이상이고 Available 복제본이 원하는 수 이상이면 준비됨입니다. API·업무 성공 여부는 아래 지표와 실제 호출로 확인합니다.",
+      "type": "stat",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "${DS_PROMETHEUS}"
+      },
+      "gridPos": {
+        "x": 6,
+        "y": 1,
+        "w": 6,
+        "h": 4
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "${DS_PROMETHEUS}"
+          },
+          "expr": "(max(kube_deployment_status_replicas_available{namespace=\"weave-dev-ai-agent\",deployment=\"weave-ai-agent\"}) >= bool max(kube_deployment_spec_replicas{namespace=\"weave-dev-ai-agent\",deployment=\"weave-ai-agent\"})) * (max(kube_deployment_spec_replicas{namespace=\"weave-dev-ai-agent\",deployment=\"weave-ai-agent\"}) > bool 0)",
+          "legendFormat": "{{namespace}}",
+          "range": false,
+          "instant": true,
+          "format": "time_series",
+          "editorMode": "code"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "short",
+          "min": 0,
+          "noValue": "미확인",
+          "color": {
+            "mode": "thresholds"
+          },
+          "mappings": [
+            {
+              "type": "value",
+              "options": {
+                "0": {
+                  "text": "NOT READY",
+                  "color": "red"
+                },
+                "1": {
+                  "text": "READY",
+                  "color": "green"
+                }
+              }
+            }
+          ],
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              {
+                "color": "red",
+                "value": null
+              },
+              {
+                "color": "green",
+                "value": 1
+              }
+            ]
+          }
+        },
+        "overrides": []
+      },
+      "options": {
+        "reduceOptions": {
+          "values": false,
+          "calcs": [
+            "lastNotNull"
+          ],
+          "fields": ""
+        },
+        "colorMode": "background",
+        "graphMode": "none",
+        "textMode": "auto",
+        "orientation": "auto"
+      },
+      "links": [
+        {
+          "title": "상세 보기",
+          "url": "/d/adl28l4",
+          "targetBlank": false
+        }
+      ]
+    },
+    {
+      "id": 4,
+      "title": "Ready 노드 수",
+      "description": "현재 Ready 노드 수입니다. 기대 노드 수를 고정하지 않았으므로 이 카드만으로 전체 노드 정상 여부를 판정하지 않습니다.",
+      "type": "stat",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "${DS_PROMETHEUS}"
+      },
+      "gridPos": {
+        "x": 12,
+        "y": 1,
+        "w": 6,
+        "h": 4
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "${DS_PROMETHEUS}"
+          },
+          "expr": "sum(kube_node_status_condition{condition=\"Ready\",status=\"true\"})",
+          "legendFormat": "{{namespace}}",
+          "range": false,
+          "instant": true,
+          "format": "time_series",
+          "editorMode": "code"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "short",
+          "min": 0,
+          "noValue": "미확인",
+          "color": {
+            "mode": "palette-classic"
+          }
+        },
+        "overrides": []
+      },
+      "options": {
+        "reduceOptions": {
+          "values": false,
+          "calcs": [
+            "lastNotNull"
+          ],
+          "fields": ""
+        },
+        "colorMode": "value",
+        "graphMode": "none",
+        "textMode": "auto",
+        "orientation": "auto"
+      },
+      "links": [
+        {
+          "title": "상세 보기",
+          "url": "/d/weave-infra-dev",
+          "targetBlank": false
+        }
+      ]
+    },
+    {
+      "id": 5,
+      "title": "Pending Pod 수",
+      "description": "모든 네임스페이스의 Pending Pod 수입니다. 0이면 현재 대기 Pod가 없습니다.",
+      "type": "stat",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "${DS_PROMETHEUS}"
+      },
+      "gridPos": {
+        "x": 18,
+        "y": 1,
+        "w": 6,
+        "h": 4
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "${DS_PROMETHEUS}"
+          },
+          "expr": "sum(kube_pod_status_phase{phase=\"Pending\"})",
+          "legendFormat": "{{namespace}}",
+          "range": false,
+          "instant": true,
+          "format": "time_series",
+          "editorMode": "code"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "short",
+          "min": 0,
+          "noValue": "미확인",
+          "color": {
+            "mode": "palette-classic"
+          }
+        },
+        "overrides": []
+      },
+      "options": {
+        "reduceOptions": {
+          "values": false,
+          "calcs": [
+            "lastNotNull"
+          ],
+          "fields": ""
+        },
+        "colorMode": "value",
+        "graphMode": "none",
+        "textMode": "auto",
+        "orientation": "auto"
+      },
+      "links": [
+        {
+          "title": "상세 보기",
+          "url": "/d/weave-infra-dev",
+          "targetBlank": false
+        }
+      ]
+    },
+    {
+      "id": 6,
+      "type": "row",
+      "title": "2 · 관측 연결 상태 — 메트릭 수집 성공 여부",
+      "collapsed": false,
+      "gridPos": {
+        "x": 0,
+        "y": 5,
+        "w": 24,
+        "h": 1
+      },
+      "panels": []
+    },
+    {
+      "id": 7,
+      "title": "백엔드 메트릭 수집",
+      "description": "모든 발견된 앱 타깃에서 메트릭을 수집하면 1입니다. 업무 기능 정상 여부를 뜻하지 않습니다. 타깃 자체가 사라지면 미확인입니다.",
+      "type": "stat",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "${DS_PROMETHEUS}"
+      },
+      "gridPos": {
+        "x": 0,
+        "y": 6,
+        "w": 6,
+        "h": 3
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "${DS_PROMETHEUS}"
+          },
+          "expr": "min(up{application=\"weave-backend\",environment=\"dev\"})",
+          "legendFormat": "{{namespace}}",
+          "range": false,
+          "instant": true,
+          "format": "time_series",
+          "editorMode": "code"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "short",
+          "min": 0,
+          "noValue": "미확인",
+          "color": {
+            "mode": "thresholds"
+          },
+          "mappings": [
+            {
+              "type": "value",
+              "options": {
+                "0": {
+                  "text": "DOWN",
+                  "color": "red"
+                },
+                "1": {
+                  "text": "UP",
+                  "color": "green"
+                }
+              }
+            }
+          ],
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              {
+                "color": "red",
+                "value": null
+              },
+              {
+                "color": "green",
+                "value": 1
+              }
+            ]
+          }
+        },
+        "overrides": []
+      },
+      "options": {
+        "reduceOptions": {
+          "values": false,
+          "calcs": [
+            "lastNotNull"
+          ],
+          "fields": ""
+        },
+        "colorMode": "background",
+        "graphMode": "none",
+        "textMode": "auto",
+        "orientation": "auto"
+      }
+    },
+    {
+      "id": 8,
+      "title": "AI 메트릭 수집",
+      "description": "모든 발견된 앱 타깃에서 메트릭을 수집하면 1입니다. 업무 기능 정상 여부를 뜻하지 않습니다. 타깃 자체가 사라지면 미확인입니다.",
+      "type": "stat",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "${DS_PROMETHEUS}"
+      },
+      "gridPos": {
+        "x": 6,
+        "y": 6,
+        "w": 6,
+        "h": 3
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "${DS_PROMETHEUS}"
+          },
+          "expr": "min(up{application=\"weave-ai\",environment=\"dev\"})",
+          "legendFormat": "{{namespace}}",
+          "range": false,
+          "instant": true,
+          "format": "time_series",
+          "editorMode": "code"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "short",
+          "min": 0,
+          "noValue": "미확인",
+          "color": {
+            "mode": "thresholds"
+          },
+          "mappings": [
+            {
+              "type": "value",
+              "options": {
+                "0": {
+                  "text": "DOWN",
+                  "color": "red"
+                },
+                "1": {
+                  "text": "UP",
+                  "color": "green"
+                }
+              }
+            }
+          ],
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              {
+                "color": "red",
+                "value": null
+              },
+              {
+                "color": "green",
+                "value": 1
+              }
+            ]
+          }
+        },
+        "overrides": []
+      },
+      "options": {
+        "reduceOptions": {
+          "values": false,
+          "calcs": [
+            "lastNotNull"
+          ],
+          "fields": ""
+        },
+        "colorMode": "background",
+        "graphMode": "none",
+        "textMode": "auto",
+        "orientation": "auto"
+      }
+    },
+    {
+      "id": 9,
+      "title": "컨테이너 재시작 · 최근 15분",
+      "description": "클러스터 컨테이너 재시작 증가량입니다. 외삽 때문에 소수가 될 수 있습니다. 삭제된 Pod 이력은 놓칠 수 있습니다.",
+      "type": "stat",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "${DS_PROMETHEUS}"
+      },
+      "gridPos": {
+        "x": 12,
+        "y": 6,
+        "w": 6,
+        "h": 3
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "${DS_PROMETHEUS}"
+          },
+          "expr": "sum(increase(kube_pod_container_status_restarts_total[15m]))",
+          "legendFormat": "{{namespace}}",
+          "range": false,
+          "instant": true,
+          "format": "time_series",
+          "editorMode": "code"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "short",
+          "min": 0,
+          "noValue": "미확인",
+          "color": {
+            "mode": "palette-classic"
+          }
+        },
+        "overrides": []
+      },
+      "options": {
+        "reduceOptions": {
+          "values": false,
+          "calcs": [
+            "lastNotNull"
+          ],
+          "fields": ""
+        },
+        "colorMode": "value",
+        "graphMode": "none",
+        "textMode": "auto",
+        "orientation": "auto"
+      },
+      "links": [
+        {
+          "title": "상세 보기",
+          "url": "/d/weave-infra-dev",
+          "targetBlank": false
+        }
+      ]
+    },
+    {
+      "id": 10,
+      "title": "비정상 노드 수",
+      "description": "Ready가 False 또는 Unknown인 노드 수입니다. 삭제된 노드는 포함되지 않습니다.",
+      "type": "stat",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "${DS_PROMETHEUS}"
+      },
+      "gridPos": {
+        "x": 18,
+        "y": 6,
+        "w": 6,
+        "h": 3
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "${DS_PROMETHEUS}"
+          },
+          "expr": "sum(kube_node_status_condition{condition=\"Ready\",status=~\"false|unknown\"})",
+          "legendFormat": "{{namespace}}",
+          "range": false,
+          "instant": true,
+          "format": "time_series",
+          "editorMode": "code"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "short",
+          "min": 0,
+          "noValue": "미확인",
+          "color": {
+            "mode": "palette-classic"
+          }
+        },
+        "overrides": []
+      },
+      "options": {
+        "reduceOptions": {
+          "values": false,
+          "calcs": [
+            "lastNotNull"
+          ],
+          "fields": ""
+        },
+        "colorMode": "value",
+        "graphMode": "none",
+        "textMode": "auto",
+        "orientation": "auto"
+      },
+      "links": [
+        {
+          "title": "상세 보기",
+          "url": "/d/weave-infra-dev",
+          "targetBlank": false
+        }
+      ]
+    },
+    {
+      "id": 11,
+      "type": "row",
+      "title": "3 · 사용자 영향 — 상태 확인·메트릭 조회 요청 제외",
+      "collapsed": false,
+      "gridPos": {
+        "x": 0,
+        "y": 9,
+        "w": 24,
+        "h": 1
+      },
+      "panels": []
+    },
+    {
+      "id": 12,
+      "title": "백엔드 요청량 · 분당 환산",
+      "description": "최근 rate 구간의 초당 평균을 분당으로 환산합니다. 선택 기간 전체 요청 수는 아닙니다. 요청 시계열이 아직 없으면 미확인입니다.",
+      "type": "timeseries",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "${DS_PROMETHEUS}"
+      },
+      "gridPos": {
+        "x": 0,
+        "y": 10,
+        "w": 12,
+        "h": 7
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "${DS_PROMETHEUS}"
+          },
+          "expr": "60 * sum(rate(http_server_requests_seconds_count{application=\"weave-backend\",environment=\"dev\",uri!~\"/livez|/readyz|/actuator.*\"}[$__rate_interval]))",
+          "legendFormat": "백엔드 · req/min",
+          "range": true,
+          "instant": false,
+          "format": "time_series",
+          "editorMode": "code"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "short",
+          "min": 0,
+          "noValue": "미확인",
+          "color": {
+            "mode": "palette-classic"
+          },
+          "custom": {
+            "drawStyle": "line",
+            "lineWidth": 2,
+            "fillOpacity": 0,
+            "showPoints": "auto",
+            "spanNulls": false
+          }
+        },
+        "overrides": []
+      },
+      "options": {
+        "legend": {
+          "displayMode": "list",
+          "placement": "bottom",
+          "showLegend": true
+        },
+        "tooltip": {
+          "mode": "multi",
+          "sort": "none"
+        }
+      },
+      "links": [
+        {
+          "title": "상세 보기",
+          "url": "/d/adsqf8w",
+          "targetBlank": false
+        }
+      ]
+    },
+    {
+      "id": 13,
+      "title": "백엔드 서버 오류율 · 5xx",
+      "description": "요청 대비 HTTP 5xx 비율입니다. 4xx는 제외합니다. 무요청 구간은 0% 정상으로 채우지 않습니다.",
+      "type": "timeseries",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "${DS_PROMETHEUS}"
+      },
+      "gridPos": {
+        "x": 0,
+        "y": 17,
+        "w": 12,
+        "h": 7
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "${DS_PROMETHEUS}"
+          },
+          "expr": "100 * ((sum(rate(http_server_requests_seconds_count{application=\"weave-backend\",environment=\"dev\",uri!~\"/livez|/readyz|/actuator.*\",status=~\"5..\"}[$__rate_interval]))) or (0 * (sum(rate(http_server_requests_seconds_count{application=\"weave-backend\",environment=\"dev\",uri!~\"/livez|/readyz|/actuator.*\"}[$__rate_interval]))))) / (sum(rate(http_server_requests_seconds_count{application=\"weave-backend\",environment=\"dev\",uri!~\"/livez|/readyz|/actuator.*\"}[$__rate_interval])))",
+          "legendFormat": "백엔드 · 5xx",
+          "range": true,
+          "instant": false,
+          "format": "time_series",
+          "editorMode": "code"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "percent",
+          "min": 0,
+          "noValue": "미확인",
+          "color": {
+            "mode": "palette-classic"
+          },
+          "max": 100,
+          "custom": {
+            "drawStyle": "line",
+            "lineWidth": 2,
+            "fillOpacity": 0,
+            "showPoints": "auto",
+            "spanNulls": false
+          }
+        },
+        "overrides": []
+      },
+      "options": {
+        "legend": {
+          "displayMode": "list",
+          "placement": "bottom",
+          "showLegend": true
+        },
+        "tooltip": {
+          "mode": "multi",
+          "sort": "none"
+        }
+      },
+      "links": [
+        {
+          "title": "상세 보기",
+          "url": "/d/adsqf8w",
+          "targetBlank": false
+        }
+      ]
+    },
+    {
+      "id": 14,
+      "title": "백엔드 평균 응답 시간",
+      "description": "요청별 전체 HTTP 응답 시간의 평균입니다. 무요청 구간은 빈 구간입니다. AI 모델 호출 시간 자체나 비동기 분석 작업 전체 완료 시간을 뜻하지 않습니다.",
+      "type": "timeseries",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "${DS_PROMETHEUS}"
+      },
+      "gridPos": {
+        "x": 0,
+        "y": 24,
+        "w": 12,
+        "h": 7
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "${DS_PROMETHEUS}"
+          },
+          "expr": "1000 * sum(rate(http_server_requests_seconds_sum{application=\"weave-backend\",environment=\"dev\",uri!~\"/livez|/readyz|/actuator.*\"}[$__rate_interval])) / sum(rate(http_server_requests_seconds_count{application=\"weave-backend\",environment=\"dev\",uri!~\"/livez|/readyz|/actuator.*\"}[$__rate_interval]))",
+          "legendFormat": "백엔드",
+          "range": true,
+          "instant": false,
+          "format": "time_series",
+          "editorMode": "code"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "ms",
+          "min": 0,
+          "noValue": "미확인",
+          "color": {
+            "mode": "palette-classic"
+          },
+          "custom": {
+            "drawStyle": "line",
+            "lineWidth": 2,
+            "fillOpacity": 0,
+            "showPoints": "auto",
+            "spanNulls": false
+          }
+        },
+        "overrides": []
+      },
+      "options": {
+        "legend": {
+          "displayMode": "list",
+          "placement": "bottom",
+          "showLegend": true
+        },
+        "tooltip": {
+          "mode": "multi",
+          "sort": "none"
+        }
+      },
+      "links": [
+        {
+          "title": "상세 보기",
+          "url": "/d/adsqf8w",
+          "targetBlank": false
+        }
+      ]
+    },
+    {
+      "id": 15,
+      "title": "AI 요청량 · 분당 환산",
+      "description": "최근 rate 구간의 초당 평균을 분당으로 환산합니다. 선택 기간 전체 요청 수는 아닙니다. 요청 시계열이 아직 없으면 미확인입니다.",
+      "type": "timeseries",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "${DS_PROMETHEUS}"
+      },
+      "gridPos": {
+        "x": 12,
+        "y": 10,
+        "w": 12,
+        "h": 7
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "${DS_PROMETHEUS}"
+          },
+          "expr": "60 * sum(rate(http_requests_total{application=\"weave-ai\",environment=\"dev\",handler!~\"/health|/metrics\"}[$__rate_interval]))",
+          "legendFormat": "AI · req/min",
+          "range": true,
+          "instant": false,
+          "format": "time_series",
+          "editorMode": "code"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "short",
+          "min": 0,
+          "noValue": "미확인",
+          "color": {
+            "mode": "palette-classic"
+          },
+          "custom": {
+            "drawStyle": "line",
+            "lineWidth": 2,
+            "fillOpacity": 0,
+            "showPoints": "auto",
+            "spanNulls": false
+          }
+        },
+        "overrides": []
+      },
+      "options": {
+        "legend": {
+          "displayMode": "list",
+          "placement": "bottom",
+          "showLegend": true
+        },
+        "tooltip": {
+          "mode": "multi",
+          "sort": "none"
+        }
+      },
+      "links": [
+        {
+          "title": "상세 보기",
+          "url": "/d/adl28l4",
+          "targetBlank": false
+        }
+      ]
+    },
+    {
+      "id": 16,
+      "title": "AI 서버 오류율 · 5xx",
+      "description": "요청 대비 HTTP 5xx 비율입니다. 4xx는 제외합니다. 무요청 구간은 0% 정상으로 채우지 않습니다.",
+      "type": "timeseries",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "${DS_PROMETHEUS}"
+      },
+      "gridPos": {
+        "x": 12,
+        "y": 17,
+        "w": 12,
+        "h": 7
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "${DS_PROMETHEUS}"
+          },
+          "expr": "100 * ((sum(rate(http_requests_total{application=\"weave-ai\",environment=\"dev\",handler!~\"/health|/metrics\",status=~\"5..\"}[$__rate_interval]))) or (0 * (sum(rate(http_requests_total{application=\"weave-ai\",environment=\"dev\",handler!~\"/health|/metrics\"}[$__rate_interval]))))) / (sum(rate(http_requests_total{application=\"weave-ai\",environment=\"dev\",handler!~\"/health|/metrics\"}[$__rate_interval])))",
+          "legendFormat": "AI · 5xx",
+          "range": true,
+          "instant": false,
+          "format": "time_series",
+          "editorMode": "code"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "percent",
+          "min": 0,
+          "noValue": "미확인",
+          "color": {
+            "mode": "palette-classic"
+          },
+          "max": 100,
+          "custom": {
+            "drawStyle": "line",
+            "lineWidth": 2,
+            "fillOpacity": 0,
+            "showPoints": "auto",
+            "spanNulls": false
+          }
+        },
+        "overrides": []
+      },
+      "options": {
+        "legend": {
+          "displayMode": "list",
+          "placement": "bottom",
+          "showLegend": true
+        },
+        "tooltip": {
+          "mode": "multi",
+          "sort": "none"
+        }
+      },
+      "links": [
+        {
+          "title": "상세 보기",
+          "url": "/d/adl28l4",
+          "targetBlank": false
+        }
+      ]
+    },
+    {
+      "id": 17,
+      "title": "AI 평균 응답 시간",
+      "description": "요청별 전체 HTTP 응답 시간의 평균입니다. 무요청 구간은 빈 구간입니다. AI 모델 호출 시간 자체나 비동기 분석 작업 전체 완료 시간을 뜻하지 않습니다.",
+      "type": "timeseries",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "${DS_PROMETHEUS}"
+      },
+      "gridPos": {
+        "x": 12,
+        "y": 24,
+        "w": 12,
+        "h": 7
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "${DS_PROMETHEUS}"
+          },
+          "expr": "1000 * sum(rate(http_request_duration_seconds_sum{application=\"weave-ai\",environment=\"dev\",handler!~\"/health|/metrics\"}[$__rate_interval])) / sum(rate(http_request_duration_seconds_count{application=\"weave-ai\",environment=\"dev\",handler!~\"/health|/metrics\"}[$__rate_interval]))",
+          "legendFormat": "AI",
+          "range": true,
+          "instant": false,
+          "format": "time_series",
+          "editorMode": "code"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "ms",
+          "min": 0,
+          "noValue": "미확인",
+          "color": {
+            "mode": "palette-classic"
+          },
+          "custom": {
+            "drawStyle": "line",
+            "lineWidth": 2,
+            "fillOpacity": 0,
+            "showPoints": "auto",
+            "spanNulls": false
+          }
+        },
+        "overrides": []
+      },
+      "options": {
+        "legend": {
+          "displayMode": "list",
+          "placement": "bottom",
+          "showLegend": true
+        },
+        "tooltip": {
+          "mode": "multi",
+          "sort": "none"
+        }
+      },
+      "links": [
+        {
+          "title": "상세 보기",
+          "url": "/d/adl28l4",
+          "targetBlank": false
+        }
+      ]
+    },
+    {
+      "id": 18,
+      "type": "row",
+      "title": "4 · 자원 여유 — 현재 값, 80%·95%는 초기 참고 색상",
+      "collapsed": false,
+      "gridPos": {
+        "x": 0,
+        "y": 31,
+        "w": 24,
+        "h": 1
+      },
+      "panels": []
+    },
+    {
+      "id": 19,
+      "title": "노드 CPU 사용률",
+      "description": "노드별 최근 CPU 사용률입니다. 색상 경계는 초기 참고값이며 알림 설정은 아닙니다.",
+      "type": "bargauge",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "${DS_PROMETHEUS}"
+      },
+      "gridPos": {
+        "x": 0,
+        "y": 32,
+        "w": 8,
+        "h": 6
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "${DS_PROMETHEUS}"
+          },
+          "expr": "100 * (1 - avg by (instance) (rate(node_cpu_seconds_total{job=\"node-exporter\",mode=\"idle\"}[$__rate_interval])))",
+          "legendFormat": "{{instance}}",
+          "range": false,
+          "instant": true,
+          "format": "time_series",
+          "editorMode": "code"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "percent",
+          "min": 0,
+          "noValue": "미확인",
+          "color": {
+            "mode": "thresholds"
+          },
+          "max": 100,
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              {
+                "color": "blue",
+                "value": null
+              },
+              {
+                "color": "orange",
+                "value": 80
+              },
+              {
+                "color": "red",
+                "value": 95
+              }
+            ]
+          }
+        },
+        "overrides": []
+      },
+      "options": {
+        "reduceOptions": {
+          "values": false,
+          "calcs": [
+            "lastNotNull"
+          ],
+          "fields": ""
+        },
+        "orientation": "horizontal",
+        "displayMode": "gradient",
+        "showUnfilled": true
+      },
+      "links": [
+        {
+          "title": "상세 보기",
+          "url": "/d/weave-infra-dev",
+          "targetBlank": false
+        }
+      ]
+    },
+    {
+      "id": 20,
+      "title": "노드 메모리 사용률",
+      "description": "MemAvailable 기준입니다. kubectl top의 계산 기준과 다릅니다.",
+      "type": "bargauge",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "${DS_PROMETHEUS}"
+      },
+      "gridPos": {
+        "x": 8,
+        "y": 32,
+        "w": 8,
+        "h": 6
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "${DS_PROMETHEUS}"
+          },
+          "expr": "100 * (1 - node_memory_MemAvailable_bytes{job=\"node-exporter\"} / node_memory_MemTotal_bytes{job=\"node-exporter\"})",
+          "legendFormat": "{{instance}}",
+          "range": false,
+          "instant": true,
+          "format": "time_series",
+          "editorMode": "code"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "percent",
+          "min": 0,
+          "noValue": "미확인",
+          "color": {
+            "mode": "thresholds"
+          },
+          "max": 100,
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              {
+                "color": "blue",
+                "value": null
+              },
+              {
+                "color": "orange",
+                "value": 80
+              },
+              {
+                "color": "red",
+                "value": 95
+              }
+            ]
+          }
+        },
+        "overrides": []
+      },
+      "options": {
+        "reduceOptions": {
+          "values": false,
+          "calcs": [
+            "lastNotNull"
+          ],
+          "fields": ""
+        },
+        "orientation": "horizontal",
+        "displayMode": "gradient",
+        "showUnfilled": true
+      },
+      "links": [
+        {
+          "title": "상세 보기",
+          "url": "/d/weave-infra-dev",
+          "targetBlank": false
+        }
+      ]
+    },
+    {
+      "id": 21,
+      "title": "노드 Pod 슬롯 사용률",
+      "description": "노드별 배정된 비종료 Pod 수 대비 한도입니다. CPU·메모리에 여유가 있어도 100%이면 배치가 막힐 수 있습니다.",
+      "type": "bargauge",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "${DS_PROMETHEUS}"
+      },
+      "gridPos": {
+        "x": 16,
+        "y": 32,
+        "w": 8,
+        "h": 6
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "${DS_PROMETHEUS}"
+          },
+          "expr": "100 * (count by (node) (max by (namespace,pod,uid,node) (kube_pod_info{node!=\"\"}) and on (namespace,pod,uid) (max by (namespace,pod,uid) (kube_pod_status_phase{phase=~\"Pending|Running|Unknown\"}) == 1))) / on (node) max by (node) (kube_node_status_allocatable{resource=\"pods\"})",
+          "legendFormat": "{{node}}",
+          "range": false,
+          "instant": true,
+          "format": "time_series",
+          "editorMode": "code"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "percent",
+          "min": 0,
+          "noValue": "미확인",
+          "color": {
+            "mode": "thresholds"
+          },
+          "max": 100,
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              {
+                "color": "blue",
+                "value": null
+              },
+              {
+                "color": "orange",
+                "value": 80
+              },
+              {
+                "color": "red",
+                "value": 95
+              }
+            ]
+          }
+        },
+        "overrides": []
+      },
+      "options": {
+        "reduceOptions": {
+          "values": false,
+          "calcs": [
+            "lastNotNull"
+          ],
+          "fields": ""
+        },
+        "orientation": "horizontal",
+        "displayMode": "gradient",
+        "showUnfilled": true
+      },
+      "links": [
+        {
+          "title": "상세 보기",
+          "url": "/d/weave-infra-dev",
+          "targetBlank": false
+        }
+      ]
+    },
+    {
+      "id": 22,
+      "type": "row",
+      "title": "5 · 원인 탐색 — 상세 화면으로 이동",
+      "collapsed": false,
+      "gridPos": {
+        "x": 0,
+        "y": 38,
+        "w": 24,
+        "h": 1
+      },
+      "panels": []
+    },
+    {
+      "id": 23,
+      "type": "text",
+      "title": "다음으로 볼 화면",
+      "gridPos": {
+        "x": 0,
+        "y": 39,
+        "w": 24,
+        "h": 4
+      },
+      "options": {
+        "mode": "markdown",
+        "content": "[백엔드 상세](/d/adsqf8w) | [AI 상세](/d/adl28l4) | [인프라 상세](/d/weave-infra-dev) | [앱 로그](/d/weave-app-logs-dev) | [Bedrock](/d/weave-bedrock-dev)\n\n**백엔드·AI 이상:** API 지표 → 로그 → Tempo trace 순서로 확인합니다. **배치·자원 이상:** 인프라 상세에서 노드·Pod·RDS·PVC를 확인합니다.\n\n배포 Ready·메트릭 수집 성공은 사용자 업무 전체의 정상 동작을 보장하지 않습니다. 데이터 없음은 미확인입니다. Bedrock은 CLI·앱 등 계정 내 호출이 포함될 수 있어 서비스 상태 판정에서 분리했습니다."
+      }
+    }
+  ]
+}

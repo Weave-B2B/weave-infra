@@ -3,7 +3,7 @@
     {
       "name": "DS_LOKI",
       "label": "Loki",
-      "description": "EKS Grafana에 연결된 Loki를 선택하세요.",
+      "description": "EKS Loki를 선택하세요.",
       "type": "datasource",
       "pluginId": "loki",
       "pluginName": "Loki"
@@ -12,7 +12,7 @@
   "id": null,
   "uid": "weave-app-logs-dev",
   "title": "Weave App Logs · Dev",
-  "description": "백엔드와 AI의 애플리케이션 로그. AI 기본 로그 패널에서는 헬스체크 요청을 제외합니다.",
+  "description": "원본 로그 흐름 → 오류 단서 → 전후 문맥 → 상세 조사. 키워드 검색을 장애 판정이나 업무 성공률과 혼동하지 않습니다.",
   "tags": [
     "weave",
     "dev",
@@ -20,11 +20,11 @@
   ],
   "timezone": "browser",
   "schemaVersion": 39,
-  "version": 1,
+  "version": 2,
   "editable": true,
-  "refresh": "30s",
+  "refresh": "",
   "time": {
-    "from": "now-30m",
+    "from": "now-1h",
     "to": "now"
   },
   "templating": {
@@ -33,27 +33,271 @@
   "annotations": {
     "list": []
   },
+  "links": [
+    {
+      "title": "종합 현황",
+      "url": "/d/weave-overview-dev",
+      "type": "link",
+      "keepTime": true,
+      "targetBlank": false
+    },
+    {
+      "title": "백엔드 상세",
+      "url": "/d/adsqf8w",
+      "type": "link",
+      "keepTime": true,
+      "targetBlank": false
+    },
+    {
+      "title": "AI 상세",
+      "url": "/d/adl28l4",
+      "type": "link",
+      "keepTime": true,
+      "targetBlank": false
+    }
+  ],
   "panels": [
     {
       "id": 1,
-      "title": "백엔드 로그",
+      "type": "row",
+      "title": "1 · 로그 흐름 — 원본 로그가 들어오는지 먼저 확인",
+      "collapsed": false,
+      "gridPos": {
+        "x": 0,
+        "y": 0,
+        "w": 24,
+        "h": 1
+      },
+      "panels": []
+    },
+    {
+      "id": 2,
+      "title": "원본 로그 발생량 · 직전 5분",
+      "description": "각 시점 직전 5분의 원본 로그 줄 수입니다. 상태 확인·메트릭 요청 로그도 포함합니다. 서비스 트래픽·성공률·수집기 건강 상태를 의미하지 않습니다. 무로그와 수집 장애는 이 그래프만으로 구분할 수 없습니다.",
+      "type": "timeseries",
+      "datasource": {
+        "type": "loki",
+        "uid": "${DS_LOKI}"
+      },
+      "gridPos": {
+        "x": 0,
+        "y": 1,
+        "w": 12,
+        "h": 6
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "expr": "sum by (namespace) (count_over_time({namespace=~\"weave-dev-backend|weave-dev-ai-agent\"}[5m]))",
+          "queryType": "range",
+          "editorMode": "code",
+          "legendFormat": "{{namespace}}"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "short",
+          "min": 0,
+          "noValue": "UNKNOWN",
+          "color": {
+            "mode": "palette-classic"
+          },
+          "custom": {
+            "drawStyle": "line",
+            "lineWidth": 2,
+            "fillOpacity": 0,
+            "showPoints": "always",
+            "pointSize": 3,
+            "spanNulls": false
+          }
+        },
+        "overrides": []
+      },
+      "options": {
+        "legend": {
+          "showLegend": true,
+          "displayMode": "list",
+          "placement": "bottom"
+        },
+        "tooltip": {
+          "mode": "multi",
+          "sort": "none"
+        }
+      }
+    },
+    {
+      "id": 3,
+      "title": "오류 키워드 로그 · 직전 5분",
+      "description": "독립된 ERROR·FATAL 단어와 Python Traceback 헤더를 검색합니다. 구조화된 레벨 기반 판정이 아니므로 누락·오탐이 있을 수 있습니다. 로그 줄 수이지 장애·요청 수가 아닙니다. 빈 결과는 오류 0을 보장하지 않습니다.",
+      "type": "timeseries",
+      "datasource": {
+        "type": "loki",
+        "uid": "${DS_LOKI}"
+      },
+      "gridPos": {
+        "x": 12,
+        "y": 1,
+        "w": 12,
+        "h": 6
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "expr": "sum by (namespace) (count_over_time({namespace=~\"weave-dev-backend|weave-dev-ai-agent\"} |~ `(?i)\\b(error|fatal)\\b|traceback \\(most recent call last\\)` [5m]))",
+          "queryType": "range",
+          "editorMode": "code",
+          "legendFormat": "{{namespace}}"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "short",
+          "min": 0,
+          "noValue": "UNKNOWN",
+          "color": {
+            "mode": "palette-classic"
+          },
+          "custom": {
+            "drawStyle": "line",
+            "lineWidth": 2,
+            "fillOpacity": 0,
+            "showPoints": "always",
+            "pointSize": 3,
+            "spanNulls": false
+          }
+        },
+        "overrides": []
+      },
+      "options": {
+        "legend": {
+          "showLegend": true,
+          "displayMode": "list",
+          "placement": "bottom"
+        },
+        "tooltip": {
+          "mode": "multi",
+          "sort": "none"
+        }
+      }
+    },
+    {
+      "id": 4,
+      "type": "row",
+      "title": "2 · 오류 단서 — 발생 시각·Pod·컨테이너 확인",
+      "collapsed": false,
+      "gridPos": {
+        "x": 0,
+        "y": 7,
+        "w": 24,
+        "h": 1
+      },
+      "panels": []
+    },
+    {
+      "id": 5,
+      "title": "백엔드 오류 키워드 로그",
+      "description": "ERROR·FATAL·Traceback 헤더 문자열 검색입니다. Exception 클래스명만으로 매칭하지 않습니다. 상세를 펼쳐 Pod·컨테이너를 확인하고 아래 원본 로그에서 같은 시각의 전후 문맥을 확인하세요. 스택 트레이스 모든 줄을 이 패널이 표시한다고 보장하지 않습니다.",
       "type": "logs",
       "datasource": {
         "type": "loki",
         "uid": "${DS_LOKI}"
       },
       "gridPos": {
-        "h": 12,
-        "w": 12,
         "x": 0,
-        "y": 0
+        "y": 8,
+        "w": 12,
+        "h": 10
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "expr": "{namespace=\"weave-dev-backend\"} |~ `(?i)\\b(error|fatal)\\b|traceback \\(most recent call last\\)`",
+          "queryType": "range",
+          "editorMode": "code",
+          "maxLines": 300
+        }
+      ],
+      "options": {
+        "showTime": true,
+        "showLabels": false,
+        "showCommonLabels": false,
+        "wrapLogMessage": true,
+        "prettifyLogMessage": false,
+        "enableLogDetails": true,
+        "sortOrder": "Descending",
+        "dedupStrategy": "none"
+      }
+    },
+    {
+      "id": 6,
+      "title": "AI 오류 키워드 로그",
+      "description": "ERROR·FATAL·Traceback 헤더 문자열 검색입니다. Exception 클래스명만으로 매칭하지 않습니다. 상세를 펼쳐 Pod·컨테이너를 확인하고 아래 원본 로그에서 같은 시각의 전후 문맥을 확인하세요. 스택 트레이스 모든 줄을 이 패널이 표시한다고 보장하지 않습니다.",
+      "type": "logs",
+      "datasource": {
+        "type": "loki",
+        "uid": "${DS_LOKI}"
+      },
+      "gridPos": {
+        "x": 12,
+        "y": 8,
+        "w": 12,
+        "h": 10
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "expr": "{namespace=\"weave-dev-ai-agent\"} |~ `(?i)\\b(error|fatal)\\b|traceback \\(most recent call last\\)`",
+          "queryType": "range",
+          "editorMode": "code",
+          "maxLines": 300
+        }
+      ],
+      "options": {
+        "showTime": true,
+        "showLabels": false,
+        "showCommonLabels": false,
+        "wrapLogMessage": true,
+        "prettifyLogMessage": false,
+        "enableLogDetails": true,
+        "sortOrder": "Descending",
+        "dedupStrategy": "none"
+      }
+    },
+    {
+      "id": 7,
+      "type": "row",
+      "title": "3 · 전후 문맥 — 넓은 로그 패널에서 원인 확인",
+      "collapsed": false,
+      "gridPos": {
+        "x": 0,
+        "y": 18,
+        "w": 24,
+        "h": 1
+      },
+      "panels": []
+    },
+    {
+      "id": 8,
+      "title": "백엔드 원본 로그",
+      "description": "필터 없는 백엔드 원본입니다. API 지표가 있다고 해서 앱이 모든 요청을 로그로 출력하는 것은 아닙니다. 각 조회는 최신 최대 300줄입니다. 긴 구간은 Explore에서 조회하세요.",
+      "type": "logs",
+      "datasource": {
+        "type": "loki",
+        "uid": "${DS_LOKI}"
+      },
+      "gridPos": {
+        "x": 0,
+        "y": 19,
+        "w": 24,
+        "h": 11
       },
       "targets": [
         {
           "refId": "A",
           "expr": "{namespace=\"weave-dev-backend\"}",
           "queryType": "range",
-          "editorMode": "code"
+          "editorMode": "code",
+          "maxLines": 300
         }
       ],
       "options": {
@@ -68,26 +312,27 @@
       }
     },
     {
-      "id": 2,
-      "title": "AI 로그 · 상태 확인·메트릭 조회 제외",
-      "description": "화면에서 GET /health와 GET /metrics 요청을 제외합니다. 원본 로그는 Loki에 계속 저장됩니다.",
+      "id": 9,
+      "title": "AI 업무·실행 로그 · 상태 확인·메트릭 조회 제외",
+      "description": "이 패널에서만 GET /health·GET /metrics를 제외합니다. 원본은 그대로 저장됩니다. 조건에 맞는 업무 로그가 없으면 비어 있을 수 있습니다. 각 조회는 최대 300줄입니다.",
       "type": "logs",
       "datasource": {
         "type": "loki",
         "uid": "${DS_LOKI}"
       },
       "gridPos": {
-        "h": 12,
-        "w": 12,
-        "x": 12,
-        "y": 0
+        "x": 0,
+        "y": 30,
+        "w": 24,
+        "h": 11
       },
       "targets": [
         {
           "refId": "A",
           "expr": "{namespace=\"weave-dev-ai-agent\"} != \"GET /health \" != \"GET /metrics \"",
           "queryType": "range",
-          "editorMode": "code"
+          "editorMode": "code",
+          "maxLines": 300
         }
       ],
       "options": {
@@ -102,71 +347,31 @@
       }
     },
     {
-      "id": 3,
-      "title": "백엔드 오류 관련 로그",
-      "description": "ERROR, exception, traceback 문자열을 검색합니다. 구조화된 로그 레벨 기반 필터는 아닙니다.",
-      "type": "logs",
-      "datasource": {
-        "type": "loki",
-        "uid": "${DS_LOKI}"
-      },
+      "id": 10,
+      "type": "row",
+      "title": "4 · 다음 조사와 해석 기준",
+      "collapsed": false,
       "gridPos": {
-        "h": 10,
-        "w": 12,
         "x": 0,
-        "y": 12
+        "y": 41,
+        "w": 24,
+        "h": 1
       },
-      "targets": [
-        {
-          "refId": "A",
-          "expr": "{namespace=\"weave-dev-backend\"} |~ \"(?i)(error|exception|traceback)\"",
-          "queryType": "range",
-          "editorMode": "code"
-        }
-      ],
-      "options": {
-        "showTime": true,
-        "showLabels": false,
-        "showCommonLabels": false,
-        "wrapLogMessage": true,
-        "prettifyLogMessage": false,
-        "enableLogDetails": true,
-        "sortOrder": "Descending",
-        "dedupStrategy": "none"
-      }
+      "panels": []
     },
     {
-      "id": 4,
-      "title": "AI 오류 관련 로그",
-      "description": "ERROR, exception, traceback 문자열을 검색합니다. 오류가 없으면 비어 있습니다.",
-      "type": "logs",
-      "datasource": {
-        "type": "loki",
-        "uid": "${DS_LOKI}"
-      },
+      "id": 11,
+      "title": "로그에서 원인으로 이어가기",
+      "type": "text",
       "gridPos": {
-        "h": 10,
-        "w": 12,
-        "x": 12,
-        "y": 12
+        "x": 0,
+        "y": 42,
+        "w": 24,
+        "h": 5
       },
-      "targets": [
-        {
-          "refId": "A",
-          "expr": "{namespace=\"weave-dev-ai-agent\"} |~ \"(?i)(error|exception|traceback)\"",
-          "queryType": "range",
-          "editorMode": "code"
-        }
-      ],
       "options": {
-        "showTime": true,
-        "showLabels": false,
-        "showCommonLabels": false,
-        "wrapLogMessage": true,
-        "prettifyLogMessage": false,
-        "enableLogDetails": true,
-        "sortOrder": "Descending",
-        "dedupStrategy": "none"
+        "mode": "markdown",
+        "content": "[종합 현황](/d/weave-overview-dev) · [백엔드 상세](/d/adsqf8w) · [AI 상세](/d/adl28l4) · [인프라 상세](/d/weave-infra-dev) · [Explore · Loki / Tempo](/explore)\n\n1. 원본 로그 추이에서 발생 시각을 좁힙니다. 2. 오류 단서의 Pod·컨테이너를 확인합니다. 3. 상세 로그에서 전후 문맥을 확인합니다.\n\n**No data는 정상 판정이 아닙니다.** 무로그·필터 불일치·시간 범위·수집 문제를 구분해야 합니다. 오류 키워드 검색은 구조화된 레벨 집계나 장애 건수가 아닙니다. 로그 trace_id 연계는 아직 구현하지 않았으며 감사 로그 저장소 역할도 대신하지 않습니다.\n\nAI 원본 확인이 필요하면 Explore에서 `{namespace=\"weave-dev-ai-agent\"}`로 조회하세요."
       }
     }
   ]
