@@ -11,10 +11,10 @@ Weave 실행 환경 설정 저장소. 현재는 **로컬 개발용** Docker Comp
 | `backend` | `weave-backend` | `../weave-backend/Dockerfile`로 빌드 | 8080 | Spring Boot API (`local` 프로필) |
 | `postgres` | `weave-postgres` | `postgres:18.6` | 5432 | 메인 DB (`weave`) |
 | `vector-db` | `weave-vector-db` | `pgvector/pgvector:0.8.7-pg18` | 5433 | 벡터 검색 DB (`weave_vector`) |
-| `localstack` | `weave-localstack` | `localstack/localstack:3.8` | 4566 | 파일 저장소 (AWS S3 대체, 버킷 `weave-dev-files`) |
+| `localstack` | `weave-localstack` | `localstack/localstack:3.8` | 4566 | 파일 저장소·메시지 큐 (AWS S3·SQS 대체, 버킷 `weave-dev-files`, 큐 `weave-dev-*`) |
 
 - 백엔드는 `postgres`와 `localstack`의 healthcheck가 통과한 뒤에 시작한다.
-- `localstack`은 기동이 끝나면 `init/localstack/01-create-bucket.sh`로 버킷 `weave-dev-files`를 만든다. 버킷까지 만들어져야 healthy가 된다.
+- `localstack`은 기동이 끝나면 `init/localstack/01-create-bucket.sh`로 버킷 `weave-dev-files`를, `02-create-queues.sh`로 SQS 큐를 만든다. 버킷과 큐까지 만들어져야 healthy가 된다.
 - `vector-db`는 최초 기동 때 `init/vector-db/01-extension.sql`로 `vector` 확장을 만든다.
 - 백엔드는 현재 메인 DB에만 연결된다. `vector-db`를 누가 쓸지(백엔드 / AI 서버)는 미정.
 
@@ -121,6 +121,33 @@ curl http://localhost:4566/_localstack/health
 
 - **컨테이너를 다시 만들면 올린 파일이 사라진다.** (무료 버전은 데이터를 저장하지 않음) DB의 `file_object`는 남아 있어서 다운로드 URL을 받아도 파일이 없다. 파일 테스트를 처음부터 다시 하려면 DB도 같이 비운다 (`down -v`).
 - 이미지 버전을 `3.8`로 고정했다. `latest`는 버전에 따라 인증 토큰을 요구할 수 있다.
+
+## LocalStack (SQS)
+
+백엔드 ↔ AI 서버 비동기 연동(요청·결과 전달)에 쓰는 큐. dev(AWS)와 같은 이름·구성(Standard 큐, 큐마다 DLQ, 최대 수신 3회)으로 만든다.
+
+| 큐 | 방향 | Visibility Timeout (로컬) |
+|---|---|---|
+| `weave-dev-index-request` | 백엔드 → AI (문서 색인 요청) | 300초 |
+| `weave-dev-analysis-request` | 백엔드 → AI (항목 분해·범위 분석·영향 산정 요청, `analysisType`으로 구분) | 300초 |
+| `weave-dev-index-result` | AI → 백엔드 (색인 결과) | 60초 |
+| `weave-dev-analysis-result` | AI → 백엔드 (분석 결과) | 60초 |
+
+- DLQ는 `<큐 이름>-dlq`. 메시지를 3번 받고도 지우지 못하면 DLQ로 옮겨진다. DLQ는 14일, 메인 큐는 4일 보관한다.
+- 큐 주소 (내 PC에서): `http://sqs.ap-northeast-2.localhost.localstack.cloud:4566/000000000000/<큐 이름>` (`localhost:4566`으로 접속해도 된다)
+- 로컬 Visibility Timeout은 개발용으로 넉넉하게 잡았다. dev 값은 처리 시간을 측정한 뒤 정한다.
+- S3와 같이 **컨테이너를 다시 만들면 큐와 남은 메시지가 사라지고**, 기동할 때 큐를 다시 만든다.
+
+확인:
+```bash
+# 큐 목록
+docker exec weave-localstack awslocal sqs list-queues
+
+# 큐에 쌓인 메시지 수
+docker exec weave-localstack awslocal sqs get-queue-attributes \
+  --queue-url http://sqs.ap-northeast-2.localhost.localstack.cloud:4566/000000000000/weave-dev-analysis-request \
+  --attribute-names ApproximateNumberOfMessages ApproximateNumberOfMessagesNotVisible
+```
 
 ## 자주 겪는 문제
 
