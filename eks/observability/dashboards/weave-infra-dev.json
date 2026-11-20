@@ -1753,12 +1753,653 @@
       "type": "timeseries"
     },
     {
+      "id": 38,
+      "type": "row",
+      "title": "ALB · 외부 요청 진입과 백엔드 연결",
+      "collapsed": false,
+      "panels": [],
+      "gridPos": {
+        "x": 0,
+        "y": 63,
+        "w": 24,
+        "h": 1
+      }
+    },
+    {
+      "datasource": {
+        "type": "cloudwatch",
+        "uid": "eg4r6nrmoh14wa"
+      },
+      "description": "선택한 백엔드 대상 그룹의 정상 타깃 수. 조회 범위 마지막 데이터 기준입니다. CloudWatch에 보고되지 않은 구간은 0으로 채우지 않습니다.",
+      "fieldConfig": {
+        "defaults": {
+          "color": {
+            "mode": "palette-classic"
+          },
+          "min": 0,
+          "noValue": "NO DATA",
+          "unit": "short"
+        },
+        "overrides": []
+      },
+      "gridPos": {
+        "x": 0,
+        "y": 64,
+        "w": 6,
+        "h": 4
+      },
+      "id": 39,
+      "options": {
+        "colorMode": "none",
+        "graphMode": "none",
+        "reduceOptions": {
+          "calcs": [
+            "last"
+          ],
+          "fields": "",
+          "values": false
+        },
+        "textMode": "auto"
+      },
+      "targets": [
+        {
+          "datasource": {
+            "type": "cloudwatch",
+            "uid": "eg4r6nrmoh14wa"
+          },
+          "dimensions": {
+            "LoadBalancer": "app/weave-shared-alb/dfc1e6bd6332b9d0",
+            "TargetGroup": "targetgroup/k8s-weavedev-weavebac-80bed41d78/3b8acc664de5dbdc"
+          },
+          "expression": "",
+          "id": "",
+          "label": "Healthy",
+          "matchExact": true,
+          "metricEditorMode": 0,
+          "metricName": "HealthyHostCount",
+          "metricQueryType": 0,
+          "namespace": "AWS/ApplicationELB",
+          "period": "60",
+          "queryMode": "Metrics",
+          "refId": "A",
+          "region": "ap-northeast-2",
+          "statistic": "Minimum"
+        }
+      ],
+      "title": "정상 타깃 · 최근 1분 최소",
+      "type": "stat"
+    },
+    {
+      "datasource": {
+        "type": "cloudwatch",
+        "uid": "eg4r6nrmoh14wa"
+      },
+      "description": "선택한 백엔드 대상 그룹의 비정상 타깃 수. 조회 범위 마지막 데이터 기준입니다. CloudWatch에 보고되지 않은 구간은 0으로 채우지 않습니다.",
+      "fieldConfig": {
+        "defaults": {
+          "color": {
+            "mode": "palette-classic"
+          },
+          "min": 0,
+          "noValue": "NO DATA",
+          "unit": "short"
+        },
+        "overrides": []
+      },
+      "gridPos": {
+        "x": 6,
+        "y": 64,
+        "w": 6,
+        "h": 4
+      },
+      "id": 40,
+      "options": {
+        "colorMode": "none",
+        "graphMode": "none",
+        "reduceOptions": {
+          "calcs": [
+            "last"
+          ],
+          "fields": "",
+          "values": false
+        },
+        "textMode": "auto"
+      },
+      "targets": [
+        {
+          "datasource": {
+            "type": "cloudwatch",
+            "uid": "eg4r6nrmoh14wa"
+          },
+          "dimensions": {
+            "LoadBalancer": "app/weave-shared-alb/dfc1e6bd6332b9d0",
+            "TargetGroup": "targetgroup/k8s-weavedev-weavebac-80bed41d78/3b8acc664de5dbdc"
+          },
+          "expression": "",
+          "id": "",
+          "label": "Unhealthy",
+          "matchExact": true,
+          "metricEditorMode": 0,
+          "metricName": "UnHealthyHostCount",
+          "metricQueryType": 0,
+          "namespace": "AWS/ApplicationELB",
+          "period": "60",
+          "queryMode": "Metrics",
+          "refId": "A",
+          "region": "ap-northeast-2",
+          "statistic": "Maximum"
+        }
+      ],
+      "title": "비정상 타깃 · 최근 1분 최대",
+      "type": "stat"
+    },
+    {
+      "datasource": {
+        "type": "cloudwatch",
+        "uid": "eg4r6nrmoh14wa"
+      },
+      "description": "타깃을 선택할 수 있었던 요청 수이며 ALB 전체 수신 요청과 다를 수 있습니다. 마지막 1분 버킷 기준입니다. CloudWatch에 보고되지 않은 구간은 0으로 채우지 않습니다.",
+      "fieldConfig": {
+        "defaults": {
+          "color": {
+            "mode": "palette-classic"
+          },
+          "min": 0,
+          "noValue": "NO DATA",
+          "unit": "short"
+        },
+        "overrides": []
+      },
+      "gridPos": {
+        "x": 12,
+        "y": 64,
+        "w": 6,
+        "h": 4
+      },
+      "id": 41,
+      "options": {
+        "colorMode": "none",
+        "graphMode": "none",
+        "reduceOptions": {
+          "calcs": [
+            "last"
+          ],
+          "fields": "",
+          "values": false
+        },
+        "textMode": "auto"
+      },
+      "targets": [
+        {
+          "datasource": {
+            "type": "cloudwatch",
+            "uid": "eg4r6nrmoh14wa"
+          },
+          "dimensions": {
+            "LoadBalancer": "app/weave-shared-alb/dfc1e6bd6332b9d0",
+            "TargetGroup": "targetgroup/k8s-weavedev-weavebac-80bed41d78/3b8acc664de5dbdc"
+          },
+          "expression": "",
+          "id": "",
+          "label": "Backend requests",
+          "matchExact": true,
+          "metricEditorMode": 0,
+          "metricName": "RequestCount",
+          "metricQueryType": 0,
+          "namespace": "AWS/ApplicationELB",
+          "period": "60",
+          "queryMode": "Metrics",
+          "refId": "A",
+          "region": "ap-northeast-2",
+          "statistic": "Sum"
+        }
+      ],
+      "title": "백엔드 요청 수 · 1분 합계",
+      "type": "stat"
+    },
+    {
+      "datasource": {
+        "type": "cloudwatch",
+        "uid": "eg4r6nrmoh14wa"
+      },
+      "description": "ALB가 타깃으로 요청을 보낸 뒤 응답 헤더가 시작될 때까지의 시간. 사용자 전체 응답 시간과 다릅니다. CloudWatch에 보고되지 않은 구간은 0으로 채우지 않습니다.",
+      "fieldConfig": {
+        "defaults": {
+          "color": {
+            "mode": "palette-classic"
+          },
+          "min": 0,
+          "noValue": "NO DATA",
+          "unit": "s"
+        },
+        "overrides": []
+      },
+      "gridPos": {
+        "x": 18,
+        "y": 64,
+        "w": 6,
+        "h": 4
+      },
+      "id": 42,
+      "options": {
+        "colorMode": "none",
+        "graphMode": "none",
+        "reduceOptions": {
+          "calcs": [
+            "last"
+          ],
+          "fields": "",
+          "values": false
+        },
+        "textMode": "auto"
+      },
+      "targets": [
+        {
+          "datasource": {
+            "type": "cloudwatch",
+            "uid": "eg4r6nrmoh14wa"
+          },
+          "dimensions": {
+            "LoadBalancer": "app/weave-shared-alb/dfc1e6bd6332b9d0",
+            "TargetGroup": "targetgroup/k8s-weavedev-weavebac-80bed41d78/3b8acc664de5dbdc"
+          },
+          "expression": "",
+          "id": "",
+          "label": "Backend p95",
+          "matchExact": true,
+          "metricEditorMode": 0,
+          "metricName": "TargetResponseTime",
+          "metricQueryType": 0,
+          "namespace": "AWS/ApplicationELB",
+          "period": "60",
+          "queryMode": "Metrics",
+          "refId": "A",
+          "region": "ap-northeast-2",
+          "statistic": "p95"
+        }
+      ],
+      "title": "백엔드 응답 지연 p95 · 마지막 측정값",
+      "type": "stat"
+    },
+    {
+      "datasource": {
+        "type": "cloudwatch",
+        "uid": "eg4r6nrmoh14wa"
+      },
+      "description": "백엔드 대상 그룹별 요청 수. 각 값은 1분 구간의 합계입니다. CloudWatch에 보고되지 않은 구간은 0으로 채우지 않습니다.",
+      "fieldConfig": {
+        "defaults": {
+          "color": {
+            "mode": "palette-classic"
+          },
+          "custom": {
+            "drawStyle": "line",
+            "fillOpacity": 0,
+            "lineInterpolation": "linear",
+            "lineWidth": 1,
+            "pointSize": 5,
+            "showPoints": "always",
+            "spanNulls": false
+          },
+          "min": 0,
+          "noValue": "NO DATA",
+          "unit": "short"
+        },
+        "overrides": []
+      },
+      "gridPos": {
+        "x": 0,
+        "y": 68,
+        "w": 12,
+        "h": 7
+      },
+      "id": 43,
+      "options": {
+        "legend": {
+          "calcs": [
+            "lastNotNull",
+            "max"
+          ],
+          "displayMode": "table",
+          "placement": "bottom",
+          "showLegend": true
+        },
+        "tooltip": {
+          "mode": "multi",
+          "sort": "none"
+        }
+      },
+      "targets": [
+        {
+          "datasource": {
+            "type": "cloudwatch",
+            "uid": "eg4r6nrmoh14wa"
+          },
+          "dimensions": {
+            "LoadBalancer": "app/weave-shared-alb/dfc1e6bd6332b9d0",
+            "TargetGroup": "targetgroup/k8s-weavedev-weavebac-80bed41d78/3b8acc664de5dbdc"
+          },
+          "expression": "",
+          "id": "",
+          "label": "Backend requests",
+          "matchExact": true,
+          "metricEditorMode": 0,
+          "metricName": "RequestCount",
+          "metricQueryType": 0,
+          "namespace": "AWS/ApplicationELB",
+          "period": "60",
+          "queryMode": "Metrics",
+          "refId": "A",
+          "region": "ap-northeast-2",
+          "statistic": "Sum"
+        }
+      ],
+      "title": "백엔드 요청 추이 · 1분 합계",
+      "type": "timeseries"
+    },
+    {
+      "datasource": {
+        "type": "cloudwatch",
+        "uid": "eg4r6nrmoh14wa"
+      },
+      "description": "ALB 자체 5xx는 공유 ALB 전체 범위이고 타깃 5xx는 선택한 백엔드 대상 그룹 범위입니다. 두 값을 동일 범위의 오류율로 해석하지 않습니다. 오류 지표는 발생하지 않으면 데이터가 없을 수 있습니다. CloudWatch에 보고되지 않은 구간은 0으로 채우지 않습니다.",
+      "fieldConfig": {
+        "defaults": {
+          "color": {
+            "mode": "palette-classic"
+          },
+          "custom": {
+            "drawStyle": "line",
+            "fillOpacity": 0,
+            "lineInterpolation": "linear",
+            "lineWidth": 1,
+            "pointSize": 5,
+            "showPoints": "always",
+            "spanNulls": false
+          },
+          "min": 0,
+          "noValue": "NO DATA",
+          "unit": "short"
+        },
+        "overrides": []
+      },
+      "gridPos": {
+        "x": 12,
+        "y": 68,
+        "w": 12,
+        "h": 7
+      },
+      "id": 44,
+      "options": {
+        "legend": {
+          "calcs": [
+            "lastNotNull",
+            "max"
+          ],
+          "displayMode": "table",
+          "placement": "bottom",
+          "showLegend": true
+        },
+        "tooltip": {
+          "mode": "multi",
+          "sort": "none"
+        }
+      },
+      "targets": [
+        {
+          "datasource": {
+            "type": "cloudwatch",
+            "uid": "eg4r6nrmoh14wa"
+          },
+          "dimensions": {
+            "LoadBalancer": "app/weave-shared-alb/dfc1e6bd6332b9d0"
+          },
+          "expression": "",
+          "id": "",
+          "label": "ALB 전체 자체 5xx",
+          "matchExact": true,
+          "metricEditorMode": 0,
+          "metricName": "HTTPCode_ELB_5XX_Count",
+          "metricQueryType": 0,
+          "namespace": "AWS/ApplicationELB",
+          "period": "60",
+          "queryMode": "Metrics",
+          "refId": "A",
+          "region": "ap-northeast-2",
+          "statistic": "Sum"
+        },
+        {
+          "datasource": {
+            "type": "cloudwatch",
+            "uid": "eg4r6nrmoh14wa"
+          },
+          "dimensions": {
+            "LoadBalancer": "app/weave-shared-alb/dfc1e6bd6332b9d0",
+            "TargetGroup": "targetgroup/k8s-weavedev-weavebac-80bed41d78/3b8acc664de5dbdc"
+          },
+          "expression": "",
+          "id": "",
+          "label": "Backend target 5xx",
+          "matchExact": true,
+          "metricEditorMode": 0,
+          "metricName": "HTTPCode_Target_5XX_Count",
+          "metricQueryType": 0,
+          "namespace": "AWS/ApplicationELB",
+          "period": "60",
+          "queryMode": "Metrics",
+          "refId": "B",
+          "region": "ap-northeast-2",
+          "statistic": "Sum"
+        }
+      ],
+      "title": "ALB 자체 / 백엔드 5xx · 1분 합계",
+      "type": "timeseries"
+    },
+    {
+      "datasource": {
+        "type": "cloudwatch",
+        "uid": "eg4r6nrmoh14wa"
+      },
+      "description": "ALB에서 측정한 타깃 응답 헤더 시작까지의 지연. 1분별 p95를 조회 기간 전체 p95로 해석하지 않습니다. CloudWatch에 보고되지 않은 구간은 0으로 채우지 않습니다.",
+      "fieldConfig": {
+        "defaults": {
+          "color": {
+            "mode": "palette-classic"
+          },
+          "custom": {
+            "drawStyle": "line",
+            "fillOpacity": 0,
+            "lineInterpolation": "linear",
+            "lineWidth": 1,
+            "pointSize": 5,
+            "showPoints": "always",
+            "spanNulls": false
+          },
+          "min": 0,
+          "noValue": "NO DATA",
+          "unit": "s"
+        },
+        "overrides": []
+      },
+      "gridPos": {
+        "x": 0,
+        "y": 75,
+        "w": 12,
+        "h": 7
+      },
+      "id": 45,
+      "options": {
+        "legend": {
+          "calcs": [
+            "lastNotNull",
+            "max"
+          ],
+          "displayMode": "table",
+          "placement": "bottom",
+          "showLegend": true
+        },
+        "tooltip": {
+          "mode": "multi",
+          "sort": "none"
+        }
+      },
+      "targets": [
+        {
+          "datasource": {
+            "type": "cloudwatch",
+            "uid": "eg4r6nrmoh14wa"
+          },
+          "dimensions": {
+            "LoadBalancer": "app/weave-shared-alb/dfc1e6bd6332b9d0",
+            "TargetGroup": "targetgroup/k8s-weavedev-weavebac-80bed41d78/3b8acc664de5dbdc"
+          },
+          "expression": "",
+          "id": "",
+          "label": "Average",
+          "matchExact": true,
+          "metricEditorMode": 0,
+          "metricName": "TargetResponseTime",
+          "metricQueryType": 0,
+          "namespace": "AWS/ApplicationELB",
+          "period": "60",
+          "queryMode": "Metrics",
+          "refId": "A",
+          "region": "ap-northeast-2",
+          "statistic": "Average"
+        },
+        {
+          "datasource": {
+            "type": "cloudwatch",
+            "uid": "eg4r6nrmoh14wa"
+          },
+          "dimensions": {
+            "LoadBalancer": "app/weave-shared-alb/dfc1e6bd6332b9d0",
+            "TargetGroup": "targetgroup/k8s-weavedev-weavebac-80bed41d78/3b8acc664de5dbdc"
+          },
+          "expression": "",
+          "id": "",
+          "label": "p95",
+          "matchExact": true,
+          "metricEditorMode": 0,
+          "metricName": "TargetResponseTime",
+          "metricQueryType": 0,
+          "namespace": "AWS/ApplicationELB",
+          "period": "60",
+          "queryMode": "Metrics",
+          "refId": "B",
+          "region": "ap-northeast-2",
+          "statistic": "p95"
+        }
+      ],
+      "title": "백엔드 응답 지연 · 1분 평균 / p95",
+      "type": "timeseries"
+    },
+    {
+      "datasource": {
+        "type": "cloudwatch",
+        "uid": "eg4r6nrmoh14wa"
+      },
+      "description": "1분별 정상 타깃 최소값과 비정상 타깃 최대값으로 순간적인 건강 상태 변화를 확인합니다. CloudWatch에 보고되지 않은 구간은 0으로 채우지 않습니다.",
+      "fieldConfig": {
+        "defaults": {
+          "color": {
+            "mode": "palette-classic"
+          },
+          "custom": {
+            "drawStyle": "line",
+            "fillOpacity": 0,
+            "lineInterpolation": "linear",
+            "lineWidth": 1,
+            "pointSize": 5,
+            "showPoints": "always",
+            "spanNulls": false
+          },
+          "min": 0,
+          "noValue": "NO DATA",
+          "unit": "short"
+        },
+        "overrides": []
+      },
+      "gridPos": {
+        "x": 12,
+        "y": 75,
+        "w": 12,
+        "h": 7
+      },
+      "id": 46,
+      "options": {
+        "legend": {
+          "calcs": [
+            "lastNotNull",
+            "max"
+          ],
+          "displayMode": "table",
+          "placement": "bottom",
+          "showLegend": true
+        },
+        "tooltip": {
+          "mode": "multi",
+          "sort": "none"
+        }
+      },
+      "targets": [
+        {
+          "datasource": {
+            "type": "cloudwatch",
+            "uid": "eg4r6nrmoh14wa"
+          },
+          "dimensions": {
+            "LoadBalancer": "app/weave-shared-alb/dfc1e6bd6332b9d0",
+            "TargetGroup": "targetgroup/k8s-weavedev-weavebac-80bed41d78/3b8acc664de5dbdc"
+          },
+          "expression": "",
+          "id": "",
+          "label": "Healthy · Minimum",
+          "matchExact": true,
+          "metricEditorMode": 0,
+          "metricName": "HealthyHostCount",
+          "metricQueryType": 0,
+          "namespace": "AWS/ApplicationELB",
+          "period": "60",
+          "queryMode": "Metrics",
+          "refId": "A",
+          "region": "ap-northeast-2",
+          "statistic": "Minimum"
+        },
+        {
+          "datasource": {
+            "type": "cloudwatch",
+            "uid": "eg4r6nrmoh14wa"
+          },
+          "dimensions": {
+            "LoadBalancer": "app/weave-shared-alb/dfc1e6bd6332b9d0",
+            "TargetGroup": "targetgroup/k8s-weavedev-weavebac-80bed41d78/3b8acc664de5dbdc"
+          },
+          "expression": "",
+          "id": "",
+          "label": "Unhealthy · Maximum",
+          "matchExact": true,
+          "metricEditorMode": 0,
+          "metricName": "UnHealthyHostCount",
+          "metricQueryType": 0,
+          "namespace": "AWS/ApplicationELB",
+          "period": "60",
+          "queryMode": "Metrics",
+          "refId": "B",
+          "region": "ap-northeast-2",
+          "statistic": "Maximum"
+        }
+      ],
+      "title": "정상 / 비정상 타깃 추이",
+      "type": "timeseries"
+    },
+    {
       "collapsed": false,
       "gridPos": {
         "h": 1,
         "w": 24,
         "x": 0,
-        "y": 63
+        "y": 83
       },
       "id": 28,
       "panels": [],
@@ -1796,7 +2437,7 @@
         "h": 7,
         "w": 12,
         "x": 0,
-        "y": 64
+        "y": 84
       },
       "id": 29,
       "options": {
@@ -1893,7 +2534,7 @@
         "h": 7,
         "w": 12,
         "x": 12,
-        "y": 64
+        "y": 84
       },
       "id": 30,
       "options": {
@@ -1990,7 +2631,7 @@
         "h": 7,
         "w": 12,
         "x": 0,
-        "y": 71
+        "y": 91
       },
       "id": 31,
       "options": {
@@ -2087,7 +2728,7 @@
         "h": 7,
         "w": 12,
         "x": 12,
-        "y": 71
+        "y": 91
       },
       "id": 32,
       "options": {
@@ -2184,7 +2825,7 @@
         "h": 7,
         "w": 12,
         "x": 0,
-        "y": 78
+        "y": 98
       },
       "id": 33,
       "options": {
@@ -2281,7 +2922,7 @@
         "h": 7,
         "w": 12,
         "x": 12,
-        "y": 78
+        "y": 98
       },
       "id": 34,
       "options": {
@@ -2354,7 +2995,7 @@
         "h": 1,
         "w": 24,
         "x": 0,
-        "y": 85
+        "y": 105
       },
       "id": 35,
       "panels": [],
@@ -2390,7 +3031,7 @@
         "h": 7,
         "w": 12,
         "x": 0,
-        "y": 86
+        "y": 106
       },
       "id": 36,
       "options": {
@@ -2454,7 +3095,7 @@
         "h": 7,
         "w": 12,
         "x": 12,
-        "y": 86
+        "y": 106
       },
       "id": 37,
       "options": {
@@ -2538,7 +3179,7 @@
   "timezone": "browser",
   "title": "Weave Infrastructure · Dev",
   "weekStart": "",
-  "version": 1,
+  "version": 2,
   "uid": "weave-infra-dev",
   "id": 2470101632778240
 }
