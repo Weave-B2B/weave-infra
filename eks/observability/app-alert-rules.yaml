@@ -26,8 +26,8 @@ spec:
             environment: dev
             notification: weave-discord
           annotations:
-            summary: '앱의 Available 복제본 부족: {{ $labels.deployment }}'
-            description: '{{ $labels.namespace }}의 Available 복제본이 원하는 수보다 적은 상태가 5분 지속되었습니다.'
+            summary: '서비스 가능한 Pod 수 부족: {{ $labels.deployment }}'
+            description: '{{ $labels.namespace }}에서 서비스 가능한 Pod 수가 설정된 목표보다 적은 상태가 5분 지속되었습니다.'
         - alert: WeaveAppMetricsScrapeFailed
           expr: |
             up{application=~"weave-backend|weave-ai",environment="dev"} == 0
