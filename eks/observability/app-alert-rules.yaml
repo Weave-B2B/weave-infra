@@ -1,0 +1,59 @@
+apiVersion: monitoring.coreos.com/v1
+kind: PrometheusRule
+metadata:
+  name: weave-core-alerts
+  namespace: monitoring
+  labels:
+    release: weave-monitoring
+spec:
+  groups:
+    - name: weave.core
+      rules:
+        - alert: WeaveAppReplicasUnavailable
+          expr: |
+            kube_deployment_status_replicas_available{
+              namespace=~"weave-dev-backend|weave-dev-ai-agent",
+              deployment=~"weave-backend|weave-ai-agent"
+            }
+            <
+            kube_deployment_spec_replicas{
+              namespace=~"weave-dev-backend|weave-dev-ai-agent",
+              deployment=~"weave-backend|weave-ai-agent"
+            }
+          for: 5m
+          labels:
+            severity: warning
+            environment: dev
+            notification: weave-discord
+          annotations:
+            summary: '앱의 Available 복제본 부족: {{ $labels.deployment }}'
+            description: '{{ $labels.namespace }}의 Available 복제본이 원하는 수보다 적은 상태가 5분 지속되었습니다.'
+        - alert: WeaveAppMetricsScrapeFailed
+          expr: |
+            up{application=~"weave-backend|weave-ai",environment="dev"} == 0
+          for: 5m
+          labels:
+            severity: warning
+            notification: weave-discord
+          annotations:
+            summary: '앱 메트릭 수집 실패: {{ $labels.application }}'
+            description: '대상 {{ $labels.instance }}의 수집 실패가 5분 지속되었습니다. 대상 자체가 사라진 경우는 이 규칙의 검출 범위가 아닙니다.'
+        - alert: WeaveObservabilityPVCUsageHigh
+          expr: |
+            (
+              max by (namespace, persistentvolumeclaim) (
+                kubelet_volume_stats_used_bytes{namespace="monitoring"}
+              )
+              /
+              max by (namespace, persistentvolumeclaim) (
+                kubelet_volume_stats_capacity_bytes{namespace="monitoring"}
+              )
+            ) > 0.8
+          for: 10m
+          labels:
+            severity: warning
+            environment: dev
+            notification: weave-discord
+          annotations:
+            summary: '관측 PVC 사용률 80% 초과: {{ $labels.persistentvolumeclaim }}'
+            description: 'PVC 사용률이 80%를 넘은 상태가 10분 지속되었습니다.'

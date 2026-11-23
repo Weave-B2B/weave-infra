@@ -1,0 +1,50 @@
+# 기존 values.yaml 다음에 -f로 지정하는 추가 설정입니다.
+alertmanager:
+  enabled: true
+  service:
+    type: ClusterIP
+  ingress:
+    enabled: false
+  alertmanagerSpec:
+    replicas: 1
+    retention: 24h
+    secrets:
+      - weave-alertmanager-discord
+    resources:
+      requests:
+        cpu: 25m
+        memory: 64Mi
+      limits:
+        cpu: 200m
+        memory: 192Mi
+    # 초기 구성은 emptyDir 사용. 재기동 시 silence/알림 이력이 초기화될 수 있습니다.
+    storage: {}
+  config:
+    global:
+      resolve_timeout: 5m
+    route:
+      receiver: 'null'
+      group_by: ['alertname', 'namespace']
+      group_wait: 30s
+      group_interval: 5m
+      repeat_interval: 4h
+      routes:
+        - receiver: discord-weave
+          matchers:
+            - 'notification="weave-discord"'
+          active_time_intervals:
+            - weave-business-hours
+    receivers:
+      - name: 'null'
+      - name: discord-weave
+        discord_configs:
+          - webhook_url_file: /etc/alertmanager/secrets/weave-alertmanager-discord/webhook-url
+            send_resolved: true
+    time_intervals:
+      - name: weave-business-hours
+        time_intervals:
+          - weekdays: ['monday:friday']
+            times:
+              - start_time: '09:10'
+                end_time: '18:00'
+            location: Asia/Seoul
