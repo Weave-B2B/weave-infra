@@ -1,9 +1,9 @@
 # dev backend·ai-agent를 weave-infra dev 브랜치의 k8s/overlays/dev/<앱>과 맞춘다
 #
-# 처음에는 자동 동기화(automated)를 주석으로 꺼 둔다
-#   1) 적용 후 Argo CD 화면에서 차이(OutOfSync)만 확인한다
-#   2) 차이가 없거나 설명이 되면 화면에서 Sync를 한 번 눌러 기존 리소스를 Argo CD 관리로 넘긴다
-#   3) 문제가 없으면 아래 automated 주석을 풀고 다시 kubectl apply -k argocd
+# 자동 동기화(automated)를 켜 둔다. weave-infra dev에 커밋이 들어오면(Image Updater 태그 커밋 포함) 몇 분 안에 배포된다
+#   - 앱 레포 dev 머지 → ECR 이미지 → 태그 커밋 → 배포까지 사람 손 없이 진행된다. Flyway 마이그레이션도 자동으로 dev RDS에 적용된다
+#   - 자동 배포를 잠시 멈추려면 이 파일에서 automated를 주석 처리하고 kubectl apply -k argocd
+#   - 이 파일은 Argo CD가 관리하지 않는다. 바꾼 뒤에는 직접 kubectl apply -k argocd
 # prune: Git에서 지운 리소스를 클러스터에서도 지운다. Namespace는 Prune=false 어노테이션으로 지우지 않게 막아 두었다
 # selfHeal: 클러스터에서 직접 바꾼 것(kubectl edit 등)을 Git 상태로 되돌린다
 apiVersion: argoproj.io/v1alpha1
@@ -20,9 +20,9 @@ spec:
     server: https://kubernetes.default.svc
     namespace: weave-dev-backend
   syncPolicy:
-    # automated:
-    #   prune: true
-    #   selfHeal: true
+    automated:
+      prune: true
+      selfHeal: true
     syncOptions:
       - ApplyOutOfSyncOnly=true
 ---
@@ -40,8 +40,8 @@ spec:
     server: https://kubernetes.default.svc
     namespace: weave-dev-ai-agent
   syncPolicy:
-    # automated:
-    #   prune: true
-    #   selfHeal: true
+    automated:
+      prune: true
+      selfHeal: true
     syncOptions:
       - ApplyOutOfSyncOnly=true
