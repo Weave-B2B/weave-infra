@@ -1,0 +1,15 @@
+# Argo CD가 무엇을 배포할지 정하는 리소스 (argocd 네임스페이스)
+# Argo CD·Image Updater를 Helm으로 설치한 뒤 한 번 적용한다 (사용자가 직접)
+#   확인: kubectl kustomize argocd
+#   적용: kubectl apply -k argocd
+# 이 폴더 자체는 Argo CD가 관리하지 않는다. 바꾸면 다시 kubectl apply -k argocd
+apiVersion: kustomize.config.k8s.io/v1beta1
+kind: Kustomization
+
+namespace: argocd
+
+resources:
+  - secret-store.yaml
+  - external-secrets.yaml
+  - applications.yaml
+  - image-updater.yaml

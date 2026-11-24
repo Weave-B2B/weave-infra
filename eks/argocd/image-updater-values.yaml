@@ -1,0 +1,48 @@
+# Argo CD Image Updater Helm 값 (차트 argocd-image-updater 1.4.2, Image Updater v1.4.0)
+# 설치 위치: argocd 네임스페이스 (Argo CD와 같은 곳. 같은 네임스페이스의 Application·ImageUpdater만 본다)
+# 버전: 2026-11-20 기준 최신은 1.5.0(11/13)이나, 배포 후 2주가 지난 1.4.2로 고정한다
+#   helm upgrade --install argocd-image-updater argo/argocd-image-updater -n argocd --version 1.4.2 -f eks/argocd/image-updater-values.yaml
+#
+# 하는 일: ECR에서 dev-<SHA> 태그 중 가장 최근에 빌드된 이미지를 찾아,
+#   k8s/overlays/dev/<앱>/kustomization.yaml의 newTag를 바꿔 weave-infra dev 브랜치에 커밋한다 → Argo CD가 그 커밋을 배포한다
+#   어떤 앱·이미지를 볼지는 argocd/image-updater.yaml(ImageUpdater 리소스)에 있다
+# IAM: eks/iam/argocd-image-updater-ecr-policy.json을 Pod Identity로 아래 ServiceAccount에 연결한다
+
+serviceAccount:
+  create: true
+  name: argocd-image-updater # Pod Identity 연결과 이름이 같아야 한다
+
+config:
+  # Image Updater가 weave-infra에 남기는 커밋 작성자
+  git.user: weave-image-updater
+  git.email: weave-image-updater@users.noreply.github.com
+  git.commit-message-template: |
+    chore: {{ .AppName }} 이미지 태그 자동 갱신
+
+    {{ range .AppChanges -}}
+    {{ .Image }}: {{ .OldTag }} → {{ .NewTag }}
+    {{ end -}}
+  registries:
+    - name: ECR
+      prefix: 054554729280.dkr.ecr.ap-northeast-2.amazonaws.com
+      api_url: https://054554729280.dkr.ecr.ap-northeast-2.amazonaws.com
+      # ECR 토큰은 12시간 유효하다. 아래 스크립트로 받고 10시간마다 새로 받는다
+      credentials: ext:/scripts/ecr-login.sh
+      credsexpire: 10h
+
+# ECR 로그인 스크립트. Pod Identity 자격 증명으로 토큰을 받아 "AWS:<비밀번호>" 형식으로 출력한다 (이미지에 aws-cli 포함)
+authScripts:
+  enabled: true
+  scripts:
+    ecr-login.sh: |
+      #!/bin/sh
+      aws ecr get-authorization-token --region ap-northeast-2 --output text --query 'authorizationData[].authorizationToken' | base64 -d
+
+extraEnv:
+  # 루트 파일시스템이 읽기 전용이라 aws-cli가 쓰는 홈 디렉터리를 /tmp(emptyDir)로 둔다
+  - name: HOME
+    value: /tmp
+
+resources:
+  requests: { cpu: 20m, memory: 64Mi }
+  limits: { memory: 256Mi }

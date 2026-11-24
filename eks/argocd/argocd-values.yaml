@@ -1,0 +1,57 @@
+# Argo CD Helm 값 (차트 argo-cd 10.12.1, Argo CD v3.6.1)
+# 설치 위치: argocd 네임스페이스
+# 버전: 2026-11-20 기준 최신은 10.18.2이나, 배포 후 2주가 지난 10.12.1로 고정한다
+#   helm repo add argo https://argoproj.github.io/argo-helm
+#   helm template argocd argo/argo-cd -n argocd --version 10.12.1 -f eks/argocd/argocd-values.yaml   # 미리보기
+#   helm upgrade --install argocd argo/argo-cd -n argocd --create-namespace --version 10.12.1 -f eks/argocd/argocd-values.yaml
+#
+# 노드가 t3.medium 2대(maxSize 2)라 최소 구성으로 띄운다
+#   - 모든 구성 요소 1개, HA 없음
+#   - dex(SSO)·notifications·ApplicationSet 끔. 필요해지면 켠다
+#   - Ingress 없음. 화면은 kubectl port-forward로 연다 (ALB는 CloudFront 요청만 받는다)
+# requests는 시작값이다. 설치 후 kubectl top pod -n argocd로 실제 사용량을 보고 조정한다
+
+global:
+  domain: localhost:8080 # port-forward로 여는 주소
+
+configs:
+  cm:
+    # 화면에서 Pod에 접속(exec)하는 기능은 끈다
+    exec.enabled: false
+    # Git 확인 주기. Image Updater가 dev에 커밋한 뒤 최대 이 시간 안에 반영된다
+    timeout.reconciliation: 120s
+  params:
+    # port-forward로만 접속하므로 Argo CD 서버 자체 TLS는 끈다 (http://localhost:8080)
+    server.insecure: true
+
+controller:
+  replicas: 1
+  resources:
+    requests: { cpu: 100m, memory: 256Mi }
+    limits: { memory: 768Mi }
+
+server:
+  replicas: 1
+  resources:
+    requests: { cpu: 50m, memory: 64Mi }
+    limits: { memory: 256Mi }
+
+repoServer:
+  replicas: 1
+  resources:
+    requests: { cpu: 50m, memory: 128Mi }
+    limits: { memory: 512Mi }
+
+redis:
+  resources:
+    requests: { cpu: 20m, memory: 32Mi }
+    limits: { memory: 128Mi }
+
+dex:
+  enabled: false
+
+notifications:
+  enabled: false
+
+applicationSet:
+  replicas: 0

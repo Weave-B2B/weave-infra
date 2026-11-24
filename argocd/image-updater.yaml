@@ -1,0 +1,37 @@
+# ECR의 새 이미지를 찾아 weave-infra dev 브랜치의 kustomization.yaml newTag를 바꾼다
+#   - 태그는 CI가 dev 머지 때 올리는 dev-<커밋 SHA 7자리>만 본다 (main-*, ci-*는 무시)
+#   - 그중 가장 최근에 빌드된 이미지를 고른다 (newest-build)
+#   - 바꾼 내용은 kustomization.yaml에 커밋한다 (kustomize edit set image와 같은 결과)
+# 커밋은 PR 없이 dev에 바로 들어간다. dev 브랜치 보호 규칙을 켜게 되면 이 커밋이 막히지 않는지 확인한다
+apiVersion: argocd-image-updater.argoproj.io/v1alpha1
+kind: ImageUpdater
+metadata:
+  name: weave-dev
+spec:
+  writeBackConfig:
+    # Argo CD에 등록된 저장소 자격 증명(GitHub App, argocd/external-secrets.yaml)으로 커밋한다
+    method: git
+    gitConfig:
+      branch: dev
+      writeBackTarget: kustomization
+  applicationRefs:
+    - namePattern: weave-dev-backend
+      images:
+        - alias: backend
+          imageName: 054554729280.dkr.ecr.ap-northeast-2.amazonaws.com/weave-backend
+          commonUpdateSettings:
+            updateStrategy: newest-build
+            allowTags: regexp:^dev-[0-9a-f]{7}$
+          manifestTargets:
+            kustomize:
+              name: weave-backend # kustomization.yaml images[].name
+    - namePattern: weave-dev-ai-agent
+      images:
+        - alias: ai-agent
+          imageName: 054554729280.dkr.ecr.ap-northeast-2.amazonaws.com/weave-ai-agent
+          commonUpdateSettings:
+            updateStrategy: newest-build
+            allowTags: regexp:^dev-[0-9a-f]{7}$
+          manifestTargets:
+            kustomize:
+              name: weave-ai-agent

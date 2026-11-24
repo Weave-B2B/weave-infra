@@ -63,7 +63,7 @@ kubectl kustomize k8s/overlays/dev/backend   # 앱 하나만
    - `overlays/dev/<앱>/kustomization.yaml`: 이미지 태그 `dev-<SHA>`
    - `overlays/dev/<앱>/network-policy.yaml`: VPC CIDR (`10.0.0.0/16`), 상대 앱 네임스페이스 이름
 7. **Ingress (① 담당)**: `overlays/dev/backend/ingress.yaml`이 ALB(`weave-shared-alb`)를 만듭니다. 2026-11-17부터 `resources`에 들어 있고, ALB는 CloudFront에서 오는 요청만 받습니다(prefix list). 브라우저에서는 CloudFront 주소의 `/api/...`로 백엔드를 부릅니다. Ingress 설정을 바꿀 때는 ①과 맞춥니다.
-8. **적용**: `kubectl diff -k k8s/overlays/dev`로 바뀌는 것을 본 뒤 `kubectl apply -k k8s/overlays/dev` (Ingress 포함. ALB로 직접 접속은 막혀 있으므로 Pod 단독 확인은 `kubectl port-forward`)
+8. **적용**: Argo CD 도입 후에는 아래 [Argo CD 배포](#argo-cd-배포)를 따른다. 도입 전에는 `kubectl diff -k k8s/overlays/dev`로 바뀌는 것을 본 뒤 `kubectl apply -k k8s/overlays/dev` (Ingress 포함. ALB로 직접 접속은 막혀 있으므로 Pod 단독 확인은 `kubectl port-forward`)
 9. **DB 스키마**: Flyway(`weave-backend/src/main/resources/db/migration`)가 정본입니다. 앱은 `ddl-auto=validate`로 일치만 검사합니다.
    - 이미 테이블이 있는 dev RDS는 **기존 데이터를 유지한 채** `baseline-version: 0`(빈 `V0__noop.sql`)로 baseline을 기록하고, V1이 빠진 객체만 만듭니다.
    - 배포 전 `weave-backend/docs/migrations/2026-11-17-rds-baseline-audit.sql`(읽기 전용)로 V1과 실제 스키마 차이를 점검합니다.
@@ -79,3 +79,33 @@ kubectl get pod -n weave-dev-backend
 kubectl get pod -n weave-dev-ai-agent
 kubectl describe ingress weave-backend -n weave-dev-backend  # ALB 주소 (Ingress 적용 후)
 ```
+
+## Argo CD 배포
+
+Argo CD가 weave-infra `dev` 브랜치의 `k8s/overlays/dev/{backend,ai-agent}`를 클러스터에 맞춘다.
+Argo CD Image Updater가 ECR의 새 `dev-<SHA>` 이미지를 찾아 `kustomization.yaml`의 `newTag`를 `dev`에 커밋한다.
+
+```
+앱 레포 dev 머지 → CI가 ECR에 dev-<SHA> 푸시 → Image Updater가 weave-infra dev에 태그 커밋 → Argo CD가 배포
+config.env·매니페스트 변경 → weave-infra dev에 PR 머지 → Argo CD가 배포
+```
+
+| 파일 | 내용 |
+|---|---|
+| `eks/argocd/argocd-values.yaml` | Argo CD Helm 값 (최소 구성, 설치 명령은 파일 맨 위) |
+| `eks/argocd/image-updater-values.yaml` | Image Updater Helm 값 (ECR 로그인 스크립트) |
+| `eks/iam/argocd-image-updater-ecr-policy.json` | Image Updater ECR 읽기 정책 (Pod Identity) |
+| `argocd/` | Application 2개, ImageUpdater, 저장소 접근용 GitHub App 키 ExternalSecret |
+
+규칙
+- 도입 후에는 backend·ai-agent를 `kubectl apply`·`kubectl edit`로 바꾸지 않는다. 자동 동기화(selfHeal)가 Git 상태로 되돌린다
+- 롤백은 weave-infra에서 해당 커밋을 revert한다. 단, 이미지 태그를 되돌리면 Image Updater가 ECR의 가장 최근 이미지로 다시 올린다. 이미지 롤백은 앱 레포에서 문제 커밋을 revert해 새 이미지를 만들거나, `argocd/image-updater.yaml`에서 해당 앱을 잠시 빼고 적용한다
+- `config.env`를 바꾼 뒤에는 Argo CD가 배포할 때까지 최대 약 3분 걸린다 (화면에서 Refresh를 누르면 바로)
+
+화면 접속
+
+```bash
+kubectl port-forward svc/argocd-server -n argocd 8080:80   # http://localhost:8080
+kubectl get secret argocd-initial-admin-secret -n argocd -o jsonpath='{.data.password}' | base64 -d   # 첫 로그인 (admin)
+```
+
