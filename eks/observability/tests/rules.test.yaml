@@ -1,0 +1,282 @@
+{
+  "rule_files": [
+    "rules.generated.yaml"
+  ],
+  "evaluation_interval": "1m",
+  "tests": [
+    {
+      "name": "restart: normal",
+      "interval": "1m",
+      "input_series": [
+        {
+          "series": "kube_pod_container_status_restarts_total{namespace=\"weave-dev-backend\",pod=\"backend-test\",container=\"backend\",uid=\"test-uid\"}",
+          "values": "0+0x30"
+        }
+      ],
+      "alert_rule_test": [
+        {
+          "eval_time": "20m",
+          "alertname": "WeaveAppContainerRestarting",
+          "exp_alerts": []
+        }
+      ]
+    },
+    {
+      "name": "restart: pending, firing, recovery",
+      "interval": "1m",
+      "input_series": [
+        {
+          "series": "kube_pod_container_status_restarts_total{namespace=\"weave-dev-backend\",pod=\"backend-test\",container=\"backend\",uid=\"test-uid\"}",
+          "values": "0 0 0 1 2 3 3+0x25"
+        }
+      ],
+      "alert_rule_test": [
+        {
+          "eval_time": "5m",
+          "alertname": "WeaveAppContainerRestarting",
+          "exp_alerts": []
+        },
+        {
+          "eval_time": "8m",
+          "alertname": "WeaveAppContainerRestarting",
+          "exp_alerts": [
+            {
+              "exp_labels": {
+                "severity": "warning",
+                "environment": "dev",
+                "notification": "weave-discord",
+                "namespace": "weave-dev-backend",
+                "pod": "backend-test",
+                "container": "backend"
+              },
+              "exp_annotations": {
+                "summary": "앱 컨테이너 반복 재시작: backend-test",
+                "description": "backend의 최근 15분 재시작 증가량이 3회 이상인 상태가 2분 지속되었습니다."
+              }
+            }
+          ]
+        },
+        {
+          "eval_time": "25m",
+          "alertname": "WeaveAppContainerRestarting",
+          "exp_alerts": []
+        }
+      ]
+    },
+    {
+      "name": "OOM: recent OOM",
+      "interval": "1m",
+      "input_series": [
+        {
+          "series": "kube_pod_container_status_last_terminated_reason{namespace=\"weave-dev-backend\",pod=\"backend-test\",container=\"backend\",uid=\"test-uid\",reason=\"OOMKilled\"}",
+          "values": "1+0x20"
+        },
+        {
+          "series": "kube_pod_container_status_last_terminated_timestamp{namespace=\"weave-dev-backend\",pod=\"backend-test\",container=\"backend\",uid=\"test-uid\"}",
+          "values": "60+0x20"
+        }
+      ],
+      "alert_rule_test": [
+        {
+          "eval_time": "2m",
+          "alertname": "WeaveAppContainerOOMKilled",
+          "exp_alerts": [
+            {
+              "exp_labels": {
+                "severity": "warning",
+                "environment": "dev",
+                "notification": "weave-discord",
+                "namespace": "weave-dev-backend",
+                "pod": "backend-test",
+                "container": "backend",
+                "uid": "test-uid"
+              },
+              "exp_annotations": {
+                "summary": "앱 컨테이너 메모리 부족 종료: backend-test",
+                "description": "backend에서 최근 10분 이내 OOMKilled 종료가 확인됐습니다. 메모리 사용량과 제한값을 확인하세요."
+              }
+            }
+          ]
+        },
+        {
+          "eval_time": "12m",
+          "alertname": "WeaveAppContainerOOMKilled",
+          "exp_alerts": []
+        }
+      ]
+    },
+    {
+      "name": "OOM: non OOM",
+      "interval": "1m",
+      "input_series": [
+        {
+          "series": "kube_pod_container_status_last_terminated_reason{namespace=\"weave-dev-backend\",pod=\"backend-test\",container=\"backend\",uid=\"test-uid\",reason=\"OOMKilled\"}",
+          "values": "0+0x20"
+        },
+        {
+          "series": "kube_pod_container_status_last_terminated_timestamp{namespace=\"weave-dev-backend\",pod=\"backend-test\",container=\"backend\",uid=\"test-uid\"}",
+          "values": "60+0x20"
+        }
+      ],
+      "alert_rule_test": [
+        {
+          "eval_time": "2m",
+          "alertname": "WeaveAppContainerOOMKilled",
+          "exp_alerts": []
+        },
+        {
+          "eval_time": "12m",
+          "alertname": "WeaveAppContainerOOMKilled",
+          "exp_alerts": []
+        }
+      ]
+    },
+    {
+      "name": "OOM: different UID must not join",
+      "interval": "1m",
+      "input_series": [
+        {
+          "series": "kube_pod_container_status_last_terminated_reason{namespace=\"weave-dev-backend\",pod=\"backend-test\",container=\"backend\",uid=\"test-uid\",reason=\"OOMKilled\"}",
+          "values": "1+0x10"
+        },
+        {
+          "series": "kube_pod_container_status_last_terminated_timestamp{namespace=\"weave-dev-backend\",pod=\"backend-test\",container=\"backend\",uid=\"other-uid\"}",
+          "values": "60+0x10"
+        }
+      ],
+      "alert_rule_test": [
+        {
+          "eval_time": "2m",
+          "alertname": "WeaveAppContainerOOMKilled",
+          "exp_alerts": []
+        }
+      ]
+    },
+    {
+      "name": "weave-backend: healthy or scrape failure still has target",
+      "interval": "1m",
+      "input_series": [
+        {
+          "series": "up{application=\"weave-backend\",environment=\"dev\"}",
+          "values": "1+0x5 0+0x15"
+        }
+      ],
+      "alert_rule_test": [
+        {
+          "eval_time": "5m",
+          "alertname": "WeaveBackendMetricsTargetMissing",
+          "exp_alerts": []
+        },
+        {
+          "eval_time": "15m",
+          "alertname": "WeaveBackendMetricsTargetMissing",
+          "exp_alerts": []
+        }
+      ]
+    },
+    {
+      "name": "weave-backend: disappearance, pending, firing, recovery",
+      "interval": "1m",
+      "input_series": [
+        {
+          "series": "up{application=\"weave-backend\",environment=\"dev\"}",
+          "values": "1+0x2 stale _x12 1+0x10"
+        }
+      ],
+      "alert_rule_test": [
+        {
+          "eval_time": "6m",
+          "alertname": "WeaveBackendMetricsTargetMissing",
+          "exp_alerts": []
+        },
+        {
+          "eval_time": "8m",
+          "alertname": "WeaveBackendMetricsTargetMissing",
+          "exp_alerts": [
+            {
+              "exp_labels": {
+                "severity": "warning",
+                "environment": "dev",
+                "notification": "weave-discord",
+                "application": "weave-backend",
+                "namespace": "weave-dev-backend"
+              },
+              "exp_annotations": {
+                "summary": "백엔드 메트릭 수집 대상 누락",
+                "description": "백엔드 up 시계열이 5분간 없고 해당 상태가 1분 더 지속되었습니다. ServiceMonitor·Service·대상 라벨을 확인하세요."
+              }
+            }
+          ]
+        },
+        {
+          "eval_time": "16m",
+          "alertname": "WeaveBackendMetricsTargetMissing",
+          "exp_alerts": []
+        }
+      ]
+    },
+    {
+      "name": "weave-ai: healthy or scrape failure still has target",
+      "interval": "1m",
+      "input_series": [
+        {
+          "series": "up{application=\"weave-ai\",environment=\"dev\"}",
+          "values": "1+0x5 0+0x15"
+        }
+      ],
+      "alert_rule_test": [
+        {
+          "eval_time": "5m",
+          "alertname": "WeaveAIMetricsTargetMissing",
+          "exp_alerts": []
+        },
+        {
+          "eval_time": "15m",
+          "alertname": "WeaveAIMetricsTargetMissing",
+          "exp_alerts": []
+        }
+      ]
+    },
+    {
+      "name": "weave-ai: disappearance, pending, firing, recovery",
+      "interval": "1m",
+      "input_series": [
+        {
+          "series": "up{application=\"weave-ai\",environment=\"dev\"}",
+          "values": "1+0x2 stale _x12 1+0x10"
+        }
+      ],
+      "alert_rule_test": [
+        {
+          "eval_time": "6m",
+          "alertname": "WeaveAIMetricsTargetMissing",
+          "exp_alerts": []
+        },
+        {
+          "eval_time": "8m",
+          "alertname": "WeaveAIMetricsTargetMissing",
+          "exp_alerts": [
+            {
+              "exp_labels": {
+                "severity": "warning",
+                "environment": "dev",
+                "notification": "weave-discord",
+                "application": "weave-ai",
+                "namespace": "weave-dev-ai-agent"
+              },
+              "exp_annotations": {
+                "summary": "AI 메트릭 수집 대상 누락",
+                "description": "AI up 시계열이 5분간 없고 해당 상태가 1분 더 지속되었습니다. ServiceMonitor·Service·대상 라벨을 확인하세요."
+              }
+            }
+          ]
+        },
+        {
+          "eval_time": "16m",
+          "alertname": "WeaveAIMetricsTargetMissing",
+          "exp_alerts": []
+        }
+      ]
+    }
+  ]
+}
