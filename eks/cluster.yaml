@@ -33,7 +33,9 @@ vpc:
 
 addons:
   - name: vpc-cni
-    configurationValues: '{"enableNetworkPolicy":"true"}'
+    # Prefix Delegation: 노드가 IP를 /28(16개) 묶음으로 받아 노드당 Pod 수가 ENI 한도(t3.medium 17개)에 묶이지 않게 한다
+    # 실제 노드당 한도는 노드 그룹의 maxPodsPerNode로 정한다
+    configurationValues: '{"enableNetworkPolicy":"true","env":{"ENABLE_PREFIX_DELEGATION":"true"}}'
   - name: coredns
     # AZ마다 1개씩 강제로 나눈다. 노드가 차례로 뜰 때 한 노드에 몰리는 것을 막는다
     # PDB는 애드온 기본값(켜짐, maxUnavailable 1)과 같다. 설정 파일에서 보이도록 적어 둔다
@@ -44,9 +46,13 @@ addons:
     configurationValues: '{"podDisruptionBudget":{"enabled":true,"maxUnavailable":1},"topologySpreadConstraints":[{"maxSkew":1,"minDomains":2,"topologyKey":"topology.kubernetes.io/zone","whenUnsatisfiable":"DoNotSchedule","labelSelector":{"matchLabels":{"app.kubernetes.io/name":"metrics-server"}},"matchLabelKeys":["pod-template-hash"]}]}'
 
 managedNodeGroups:
-  - name: weave-ng
+  # 기존 weave-ng(노드당 Pod 17개)를 대체한다. 기존 노드 그룹은 최대 Pod 수를 바꿀 수 없어 새로 만든다
+  - name: weave-ng-2
     amiFamily: AmazonLinux2023
     instanceType: t3.medium
+    # 노드당 Pod 30개. 한도를 올릴수록 kubelet 예약 메모리(약 11MiB × 한도 + 255MiB)가 늘어난다
+    # 110이면 노드당 약 1Gi를 더 예약해 지금 Pod들이 올라가지 못하므로 필요한 만큼(약 39개 / 2대)만 잡는다
+    maxPodsPerNode: 30
     privateNetworking: true
     desiredCapacity: 2
     minSize: 0
