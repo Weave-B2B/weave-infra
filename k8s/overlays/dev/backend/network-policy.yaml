@@ -61,8 +61,8 @@ spec:
             matchLabels:
               kubernetes.io/metadata.name: weave-dev-ai-agent
           podSelector:
-            matchLabels:
-              app.kubernetes.io/name: weave-ai-agent
+            matchExpressions: # API 서버와 SQS 워커 (워커도 내부 API로 기준 문서·산정을 부른다)
+              - { key: app.kubernetes.io/name, operator: In, values: [weave-ai-agent, weave-ai-agent-worker] }
       ports:
         - { protocol: TCP, port: 8080 }
 ---
