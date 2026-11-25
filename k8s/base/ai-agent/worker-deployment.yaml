@@ -1,0 +1,61 @@
+# AI SQS 워커 (python -m app.worker). 요청 큐(색인·분석)에서 메시지를 받아 처리하고 결과 큐로 보낸다
+# - 이미지·ServiceAccount·ConfigMap·Secret은 API 서버(deployment.yaml)와 같은 것을 쓴다
+#   ServiceAccount가 같아야 Pod Identity로 같은 역할(weave-dev-ai-agent-ns-role)의 SQS·Bedrock 권한을 받는다
+# - 라벨 이름을 API 서버와 다르게 둔다. 같으면 Service(weave-ai-agent)가 워커 Pod로도 요청을 보낸다
+# - HTTP 포트가 없어 probe를 두지 않는다. 워커가 죽으면 프로세스가 끝나 컨테이너가 다시 뜬다
+#   처리하다 죽은 메시지는 Visibility Timeout이 지나면 다시 받는다 (3번 실패하면 DLQ)
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: weave-ai-agent-worker
+spec:
+  # 처리량이 늘면 replicas 또는 WORKER_CONCURRENCY(config.env)를 올린다. 큐 길이 기반 오토스케일은 아직 두지 않는다
+  replicas: 1
+  revisionHistoryLimit: 5
+  strategy:
+    type: RollingUpdate
+    rollingUpdate:
+      maxSurge: 1
+      maxUnavailable: 0
+  selector:
+    matchLabels:
+      app.kubernetes.io/name: weave-ai-agent-worker
+  template:
+    metadata:
+      labels:
+        app.kubernetes.io/name: weave-ai-agent-worker
+    spec:
+      serviceAccountName: weave-ai-agent
+      # SIGTERM을 받으면 새 메시지를 받지 않고 처리 중인 메시지를 끝낸 뒤 종료한다
+      # 분석 한 단계가 길면 2분 가까이 걸려(Agent3 측정 약 107초) 분석 요청 큐 Visibility Timeout(300초)만큼 기다린다
+      terminationGracePeriodSeconds: 300
+      securityContext:
+        seccompProfile:
+          type: RuntimeDefault
+        # runAsNonRoot는 쓰지 않는다 (이유는 backend deployment.yaml 참고)
+      containers:
+        - name: worker
+          image: weave-ai-agent # overlay의 images에서 ECR 주소와 태그로 바꾼다 (API 서버와 같은 이미지)
+          # API 서버(Dockerfile CMD)처럼 opentelemetry-instrument로 감싸 트레이스를 Alloy로 보낸다
+          command: ["opentelemetry-instrument", "python", "-m", "app.worker"]
+          envFrom:
+            - configMapRef:
+                name: weave-ai-agent-config
+            - secretRef:
+                name: weave-ai-agent-secret
+          env:
+            # envFrom보다 env가 우선한다. 트레이스에서 API 서버(weave-ai)와 구분한다
+            - name: OTEL_SERVICE_NAME
+              value: weave-ai-worker
+          resources:
+            # API 서버와 같은 시작값. 실제 사용량을 본 뒤 다시 잡는다
+            requests:
+              cpu: 250m
+              memory: 512Mi
+            limits:
+              memory: 1Gi
+          securityContext:
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: false # 이유는 deployment.yaml 참고
+            capabilities:
+              drop: ["ALL"]
