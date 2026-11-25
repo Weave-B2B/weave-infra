@@ -73,6 +73,29 @@ grafana:
     limits:
       cpu: 500m
       memory: 512Mi
+  additionalDataSources:
+    - name: loki
+      uid: dg4jkkesu6by8d
+      type: loki
+      access: proxy
+      url: http://weave-loki.monitoring.svc.cluster.local:3100
+      isDefault: false
+      editable: false
+      jsonData:
+        derivedFields:
+          - name: TraceID
+            matcherRegex: 'trace_id=([0-9a-f]{32})'
+            datasourceUid: dg4j6i9nfmewwc
+            url: '$${__value.raw}'
+            urlDisplayLabel: View trace
+
+    - name: tempo
+      uid: dg4j6i9nfmewwc
+      type: tempo
+      access: proxy
+      url: http://weave-tempo.monitoring.svc.cluster.local:3200
+      isDefault: false
+      editable: false
 
 prometheusOperator:
   resources:
