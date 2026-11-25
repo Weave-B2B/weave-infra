@@ -14,8 +14,8 @@ metadata:
   name: allow-rds-egress
 spec:
   podSelector:
-    matchLabels:
-      app.kubernetes.io/name: weave-ai-agent
+    matchExpressions: # API 서버와 SQS 워커
+      - { key: app.kubernetes.io/name, operator: In, values: [weave-ai-agent, weave-ai-agent-worker] }
   policyTypes: ["Egress"]
   egress:
     - to:
@@ -53,8 +53,8 @@ metadata:
   name: allow-ai-agent-egress-to-backend
 spec:
   podSelector:
-    matchLabels:
-      app.kubernetes.io/name: weave-ai-agent
+    matchExpressions: # API 서버와 SQS 워커
+      - { key: app.kubernetes.io/name, operator: In, values: [weave-ai-agent, weave-ai-agent-worker] }
   policyTypes: ["Egress"]
   egress:
     - to:
@@ -75,8 +75,8 @@ metadata:
   name: allow-ai-agent-egress-to-alloy
 spec:
   podSelector:
-    matchLabels:
-      app.kubernetes.io/name: weave-ai-agent
+    matchExpressions: # API 서버와 SQS 워커
+      - { key: app.kubernetes.io/name, operator: In, values: [weave-ai-agent, weave-ai-agent-worker] }
   policyTypes: ["Egress"]
   egress:
     - to:

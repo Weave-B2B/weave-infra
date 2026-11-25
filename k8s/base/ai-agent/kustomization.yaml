@@ -10,6 +10,7 @@ labels:
 resources:
   - serviceaccount.yaml
   - deployment.yaml
+  - worker-deployment.yaml
   - service.yaml
   - hpa.yaml
   - pdb.yaml
