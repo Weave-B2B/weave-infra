@@ -7,7 +7,8 @@
 #
 # 노드가 t3.medium 2대(maxSize 2)라 최소 구성으로 띄운다
 #   - 모든 구성 요소 1개, HA 없음
-#   - dex(SSO)·notifications·ApplicationSet 끔. 필요해지면 켠다
+#   - dex(SSO)·ApplicationSet 끔. 필요해지면 켠다
+#   - notifications는 켠다. 배포 완료·Sync 실패·Git 비교 실패를 Discord로 보낸다 (아래 notifications 참고)
 #   - Ingress 없음. 화면은 kubectl port-forward로 연다 (ALB는 CloudFront 요청만 받는다)
 # requests는 시작값이다. 설치 후 kubectl top pod -n argocd로 실제 사용량을 보고 조정한다
 
@@ -50,8 +51,104 @@ redis:
 dex:
   enabled: false
 
+# 배포 알림 (Discord)
+#   Discord 전용 연동이 없어 일반 webhook으로 Discord 웹훅 주소에 JSON(embeds)을 보낸다
+#   웹훅 주소: Secrets Manager weave/dev/argocd/discord-webhook(webhookUrl) → ExternalSecret(argocd/external-secrets.yaml)
+#     → argocd-notifications-secret의 discord-webhook-url. 그래서 차트가 Secret을 만들지 않게 한다
+#   구독은 전역(subscriptions)이라 모든 Application에 적용된다. Application마다 어노테이션을 달 필요 없다
+#   알림 3가지 (배포가 됐는지, 안 됐는지를 알리는 것만 둔다)
+#     - 배포 완료: Sync 성공 + Healthy. 실제로 Sync한 커밋마다 한 번 (같은 dev 레포의 다른 앱 커밋으로는 다시 안 보낸다)
+#     - Sync 실패: 클러스터에 반영하다 실패 (Error·Failed)
+#     - 비교 실패: Sync 전에 실패. 레포를 못 읽거나(GitHub App 키 등) 매니페스트를 못 만들어(kustomize 오류) sync 상태가 Unknown
+#       이 경우 Sync가 시작되지 않아 Sync 실패 알림이 가지 않으므로 따로 둔다. Git 일시 오류에도 한 번 올 수 있다
+#   앱이 비정상(Degraded)인 경우는 알리지 않는다. Pod 준비 안 됨·재시작·OOM은 Alertmanager(eks/observability/app-alert-rules.yaml)가 알린다
 notifications:
-  enabled: false
+  enabled: true
+  # 알림의 Argo CD 링크. port-forward 중일 때만 열린다
+  argocdUrl: http://localhost:8080
+  resources:
+    requests: { cpu: 10m, memory: 32Mi }
+    limits: { memory: 128Mi }
+  secret:
+    create: false # ExternalSecret이 만든다
+  notifiers:
+    service.webhook.discord: |
+      url: $discord-webhook-url
+      headers:
+      - name: Content-Type
+        value: application/json
+  subscriptions:
+    - recipients:
+        - discord
+      triggers:
+        - on-deployed
+        - on-sync-failed
+        - on-sync-status-unknown
+  triggers:
+    trigger.on-deployed: |
+      - description: Sync 성공 + Healthy. 실제로 Sync한 커밋마다 한 번
+        oncePer: app.status.operationState?.syncResult?.revision
+        send: [app-deployed]
+        when: app.status.operationState != nil and app.status.operationState.phase in ['Succeeded'] and app.status.health.status == 'Healthy'
+    trigger.on-sync-failed: |
+      - description: Sync 실패
+        oncePer: app.status.operationState?.syncResult?.revision
+        send: [app-sync-failed]
+        when: app.status.operationState != nil and app.status.operationState.phase in ['Error', 'Failed']
+    trigger.on-sync-status-unknown: |
+      - description: Git과 비교하지 못함 (레포 읽기 실패, 매니페스트 생성 실패)
+        send: [app-sync-status-unknown]
+        when: app.status.sync.status == 'Unknown'
+  # Discord embed 색: 초록 3066993, 빨강 15158332, 주황 15105570
+  # 값은 toJson으로 넣어 따옴표·줄바꿈이 JSON을 깨지 않게 한다. Discord 필드 값은 1024자까지라 메시지는 자른다
+  templates:
+    template.app-deployed: |
+      webhook:
+        discord:
+          method: POST
+          body: |
+            {"username": "Argo CD", "embeds": [{
+              "title": {{ printf "✅ 배포 완료: %s" .app.metadata.name | toJson }},
+              "url": {{ printf "%s/applications/argocd/%s" .context.argocdUrl .app.metadata.name | toJson }},
+              "color": 3066993,
+              "fields": [
+                {"name": "커밋", "value": {{ .app.status.operationState.syncResult.revision | default "-" | trunc 7 | toJson }}, "inline": true},
+                {"name": "네임스페이스", "value": {{ .app.spec.destination.namespace | default "-" | toJson }}, "inline": true},
+                {"name": "이미지", "value": {{ .app.status.summary.images | join "\n" | default "-" | toJson }}}
+              ]
+            }]}
+    template.app-sync-failed: |
+      webhook:
+        discord:
+          method: POST
+          body: |
+            {"username": "Argo CD", "embeds": [{
+              "title": {{ printf "❌ Sync 실패: %s" .app.metadata.name | toJson }},
+              "url": {{ printf "%s/applications/argocd/%s" .context.argocdUrl .app.metadata.name | toJson }},
+              "color": 15158332,
+              "fields": [
+                {"name": "커밋", "value": {{ .app.status.operationState.syncResult.revision | default .app.status.sync.revision | default "-" | trunc 7 | toJson }}, "inline": true},
+                {"name": "단계", "value": {{ .app.status.operationState.phase | default "-" | toJson }}, "inline": true},
+                {"name": "메시지", "value": {{ .app.status.operationState.message | default "-" | trunc 1000 | toJson }}}
+              ]
+            }]}
+    template.app-sync-status-unknown: |
+      webhook:
+        discord:
+          method: POST
+          body: |
+            {{- $msgs := list -}}
+            {{- range .app.status.conditions -}}
+              {{- $msgs = append $msgs (printf "%s: %s" .type (.message | default "" | trunc 300)) -}}
+            {{- end -}}
+            {"username": "Argo CD", "embeds": [{
+              "title": {{ printf "❓ Git 비교 실패: %s" .app.metadata.name | toJson }},
+              "url": {{ printf "%s/applications/argocd/%s" .context.argocdUrl .app.metadata.name | toJson }},
+              "color": 15105570,
+              "fields": [
+                {"name": "메시지", "value": {{ $msgs | join "\n" | default "-" | trunc 1000 | toJson }}}
+              ]
+            }]}
 
 applicationSet:
   replicas: 0
