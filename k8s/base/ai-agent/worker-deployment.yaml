@@ -48,12 +48,14 @@ spec:
             - name: OTEL_SERVICE_NAME
               value: weave-ai-worker
           resources:
-            # API 서버와 같은 시작값. 실제 사용량을 본 뒤 다시 잡는다
+            # 색인 시 새 PDF 파서(docling)가 레이아웃·표 모델을 메모리에 올린다 (weave-ai-agent #82)
+            # 측정 최대 약 1.3GB(이미지 안, 2쪽)~2.2GB(로컬, 5쪽). 한 번에 한 문서만 파싱한다(코드 잠금)
+            # 실제 사용량(Grafana)을 본 뒤 다시 잡는다
             requests:
-              cpu: 250m
-              memory: 512Mi
+              cpu: 500m
+              memory: 2Gi
             limits:
-              memory: 1Gi
+              memory: 3Gi
           securityContext:
             allowPrivilegeEscalation: false
             readOnlyRootFilesystem: false # 이유는 deployment.yaml 참고
