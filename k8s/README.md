@@ -101,7 +101,7 @@ config.env·매니페스트 변경 → weave-infra dev에 PR 머지 → Argo CD�
 - 도입 후에는 backend·ai-agent를 `kubectl apply`·`kubectl edit`로 바꾸지 않는다. 자동 동기화(selfHeal)가 Git 상태로 되돌린다
 - 롤백은 weave-infra에서 해당 커밋을 revert한다. 단, 이미지 태그를 되돌리면 Image Updater가 ECR의 가장 최근 이미지로 다시 올린다. 이미지 롤백은 앱 레포에서 문제 커밋을 revert해 새 이미지를 만들거나, `argocd/image-updater.yaml`에서 해당 앱을 잠시 빼고 적용한다
 - `config.env`를 바꾼 뒤에는 Argo CD가 배포할 때까지 최대 약 3분 걸린다 (화면에서 Refresh를 누르면 바로)
-- 배포 완료·Sync 실패·Git 비교 실패(Sync 전 실패)는 Discord로 알림이 온다 (`eks/argocd/argocd-values.yaml`의 `notifications`, 웹훅 주소는 Secrets Manager `weave/dev/argocd/discord-webhook`)
+- 배포 완료·Sync 실패·Git 비교 실패(Sync 전 실패)·Degraded는 Discord로 알림이 온다 (`eks/argocd/argocd-values.yaml`의 `notifications`, 웹훅 주소는 Secrets Manager `weave/dev/argocd/discord-webhook`)
 
 화면 접속
 
