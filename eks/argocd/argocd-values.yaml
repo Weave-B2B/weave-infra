@@ -8,7 +8,7 @@
 # 노드가 t3.medium 2대(maxSize 2)라 최소 구성으로 띄운다
 #   - 모든 구성 요소 1개, HA 없음
 #   - dex(SSO)·ApplicationSet 끔. 필요해지면 켠다
-#   - notifications는 켠다. 배포 완료·Sync 실패·Git 비교 실패를 Discord로 보낸다 (아래 notifications 참고)
+#   - notifications는 켠다. 배포 완료·Sync 실패·Git 비교 실패·Degraded를 Discord로 보낸다 (아래 notifications 참고)
 #   - Ingress 없음. 화면은 kubectl port-forward로 연다 (ALB는 CloudFront 요청만 받는다)
 # requests는 시작값이다. 설치 후 kubectl top pod -n argocd로 실제 사용량을 보고 조정한다
 
@@ -21,6 +21,31 @@ configs:
     exec.enabled: false
     # Git 확인 주기. Image Updater가 dev에 커밋한 뒤 최대 이 시간 안에 반영된다
     timeout.reconciliation: 120s
+    # HPA 상태 판정을 바꾼다. 새 Pod가 뜬 직후 HPA가 메트릭을 아직 못 읽으면(FailedGetResourceMetric)
+    # 기본 판정은 Degraded라 배포할 때마다 1분 정도 Degraded가 되고 Degraded 알림이 간다. 이 경우만 Progressing으로 본다
+    # 대신 metrics-server가 계속 고장 나 있어도 Argo CD에서는 Degraded가 아니라 Progressing으로 보인다
+    # 나머지 Degraded 조건(FailedGetScale·FailedUpdateScale·InvalidSelector)은 Argo CD 기본 판정과 같다
+    resource.customizations.health.autoscaling_HorizontalPodAutoscaler: |
+      hs = {}
+      if obj.status ~= nil and obj.status.conditions ~= nil then
+        for _, c in ipairs(obj.status.conditions) do
+          if c.status == "False" and c.reason == "FailedGetResourceMetric" then
+            hs.status = "Progressing"
+            hs.message = c.message
+            return hs
+          end
+          if c.status == "False" and (c.reason == "FailedGetScale" or c.reason == "FailedUpdateScale" or c.reason == "InvalidSelector") then
+            hs.status = "Degraded"
+            hs.message = c.message
+            return hs
+          end
+        end
+        hs.status = "Healthy"
+        return hs
+      end
+      hs.status = "Progressing"
+      hs.message = "Waiting for HPA status"
+      return hs
   params:
     # port-forward로만 접속하므로 Argo CD 서버 자체 TLS는 끈다 (http://localhost:8080)
     server.insecure: true
@@ -56,12 +81,14 @@ dex:
 #   웹훅 주소: Secrets Manager weave/dev/argocd/discord-webhook(webhookUrl) → ExternalSecret(argocd/external-secrets.yaml)
 #     → argocd-notifications-secret의 discord-webhook-url. 그래서 차트가 Secret을 만들지 않게 한다
 #   구독은 전역(subscriptions)이라 모든 Application에 적용된다. Application마다 어노테이션을 달 필요 없다
-#   알림 3가지 (배포가 됐는지, 안 됐는지를 알리는 것만 둔다)
+#   알림 4가지
 #     - 배포 완료: Sync 성공 + Healthy. 실제로 Sync한 커밋마다 한 번 (같은 dev 레포의 다른 앱 커밋으로는 다시 안 보낸다)
 #     - Sync 실패: 클러스터에 반영하다 실패 (Error·Failed)
 #     - 비교 실패: Sync 전에 실패. 레포를 못 읽거나(GitHub App 키 등) 매니페스트를 못 만들어(kustomize 오류) sync 상태가 Unknown
 #       이 경우 Sync가 시작되지 않아 Sync 실패 알림이 가지 않으므로 따로 둔다. Git 일시 오류에도 한 번 올 수 있다
-#   앱이 비정상(Degraded)인 경우는 알리지 않는다. Pod 준비 안 됨·재시작·OOM은 Alertmanager(eks/observability/app-alert-rules.yaml)가 알린다
+#     - Degraded: 앱 상태가 Degraded가 될 때 한 번 (원인 리소스와 메시지 포함)
+#       Alertmanager(eks/observability/app-alert-rules.yaml의 Pod 준비 안 됨·재시작·OOM)와 겹친다. 당분간 같이 쓰고 필요 없으면 끈다
+#       끄기: subscriptions의 on-health-degraded 한 줄만 지우고 helm upgrade (트리거·템플릿은 구독이 없으면 아무것도 보내지 않는다)
 notifications:
   enabled: true
   # 알림의 Argo CD 링크. port-forward 중일 때만 열린다
@@ -84,6 +111,7 @@ notifications:
         - on-deployed
         - on-sync-failed
         - on-sync-status-unknown
+        - on-health-degraded # Degraded 알림 스위치. 이 줄을 지우면 꺼진다
   triggers:
     trigger.on-deployed: |
       - description: Sync 성공 + Healthy. 실제로 Sync한 커밋마다 한 번
@@ -99,6 +127,10 @@ notifications:
       - description: Git과 비교하지 못함 (레포 읽기 실패, 매니페스트 생성 실패)
         send: [app-sync-status-unknown]
         when: app.status.sync.status == 'Unknown'
+    trigger.on-health-degraded: |
+      - description: 앱 상태가 Degraded
+        send: [app-health-degraded]
+        when: app.status.health.status == 'Degraded'
   # Discord embed 색: 초록 3066993, 빨강 15158332, 주황 15105570
   # 값은 toJson으로 넣어 따옴표·줄바꿈이 JSON을 깨지 않게 한다. Discord 필드 값은 1024자까지라 메시지는 자른다
   templates:
@@ -147,6 +179,26 @@ notifications:
               "color": 15105570,
               "fields": [
                 {"name": "메시지", "value": {{ $msgs | join "\n" | default "-" | trunc 1000 | toJson }}}
+              ]
+            }]}
+    template.app-health-degraded: |
+      webhook:
+        discord:
+          method: POST
+          body: |
+            {{- $bad := list -}}
+            {{- range .app.status.resources -}}
+              {{- if and .health (eq (.health.status | toString) "Degraded") -}}
+                {{- $bad = append $bad (printf "%s/%s: %s" .kind .name (.health.message | default "" | trunc 200)) -}}
+              {{- end -}}
+            {{- end -}}
+            {"username": "Argo CD", "embeds": [{
+              "title": {{ printf "⚠️ Degraded: %s" .app.metadata.name | toJson }},
+              "url": {{ printf "%s/applications/argocd/%s" .context.argocdUrl .app.metadata.name | toJson }},
+              "color": 15105570,
+              "fields": [
+                {"name": "원인 리소스", "value": {{ $bad | join "\n" | default "-" | trunc 1000 | toJson }}},
+                {"name": "메시지", "value": {{ .app.status.health.message | default "-" | trunc 1000 | toJson }}}
               ]
             }]}
 
