@@ -54,9 +54,10 @@ managedNodeGroups:
     # 110이면 노드당 약 1Gi를 더 예약해 지금 Pod들이 올라가지 못하므로 필요한 만큼(약 39개 / 2대)만 잡는다
     maxPodsPerNode: 30
     privateNetworking: true
-    desiredCapacity: 2
+    # AI 워커가 색인 때 메모리 2Gi를 요청해 2대로는 자리가 없어 3대로 늘렸다 (#65)
+    desiredCapacity: 3
     minSize: 0
-    maxSize: 2 # 부하 시험 후 노드 증감이 필요하면 그때 조정한다
+    maxSize: 3 # 9to6 시간표(weave-start)도 3대로 올린다. 노드 그룹을 새로 만들면 시간표를 다시 등록한다
     volumeSize: 30
     volumeType: gp3
     disablePodIMDS: true
