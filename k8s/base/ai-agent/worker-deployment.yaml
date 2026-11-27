@@ -12,11 +12,12 @@ spec:
   # 처리량이 늘면 replicas 또는 WORKER_CONCURRENCY(config.env)를 올린다. 큐 길이 기반 오토스케일은 아직 두지 않는다
   replicas: 1
   revisionHistoryLimit: 5
+  # 예전 Pod를 먼저 내린 뒤 새 Pod를 띄운다 (#70)
+  # RollingUpdate(maxSurge 1)는 교체 중 워커 2개분(2Gi × 2) 메모리가 필요해, 노드(t3.medium)마다 Pod가 나뉘어 있으면 새 Pod가 Pending된다
+  # 워커는 잠깐 없어도 요청이 SQS 큐에 쌓였다가 처리되므로 무중단이 필요 없다. 대신 배포 중 공백이 생긴다(처리 중 메시지 마무리 최대 5분 + 기동)
+  # 옛·새 버전 워커가 같은 큐를 동시에 읽는 일도 없어진다
   strategy:
-    type: RollingUpdate
-    rollingUpdate:
-      maxSurge: 1
-      maxUnavailable: 0
+    type: Recreate
   selector:
     matchLabels:
       app.kubernetes.io/name: weave-ai-agent-worker
