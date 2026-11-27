@@ -42,7 +42,7 @@ kubectl kustomize k8s/overlays/dev/backend   # 앱 하나만
 3. **Secrets Manager**: DB 접속 정보는 RDS 담당이 만든 시크릿을 그대로 읽고, 앱 비밀값만 따로 만듭니다.
    - 이미 있음: `weave-dev-app-db-credentials`(backend DB), `weave-dev-ai-db-credentials`(AI 벡터 DB). `DB_URL`·`VECTOR_DB_URL`은 ExternalSecret이 이 값으로 조합합니다
    - 새로 만듦 `weave/dev/backend`: `GOOGLE_CLIENT_ID`, `APP_JWT_SECRET_BASE64`, `INTERNAL_SERVICE_TOKEN`, `MAIL_USERNAME`, `MAIL_PASSWORD`, `GMAIL_CLIENT_ID`, `GMAIL_CLIENT_SECRET`, `GMAIL_TOKEN_KEY_BASE64`
-   - Gmail 수집은 로그인 클라이언트와 별개다: Google Cloud 프로젝트 `61994202230`에서 웹 애플리케이션 클라이언트를 하나 더 만들고(리디렉션 URI `https://d1lrs3fw18miu9.cloudfront.net/api/v1/mail/gmail/callback`) 그 ID/secret을 `GMAIL_CLIENT_ID`/`GMAIL_CLIENT_SECRET`에 넣습니다. Gmail API 사용 설정, 동의 화면 범위 `gmail.readonly`와 테스트 사용자, Pub/Sub 토픽 `gmail-push`에 `gmail-api-push@system.gserviceaccount.com` 게시자, 푸시 구독(엔드포인트 `…/api/v1/mail/gmail/webhook`, OIDC 토큰, 서비스 계정 `gmail-push-invoker`, audience는 같은 주소)이 있어야 동작합니다
+   - Gmail 수집은 로그인 클라이언트와 별개다: Google Cloud 프로젝트 `wise-bongo-470112-g6`(번호 `61994202230`)에서 웹 애플리케이션 클라이언트를 하나 더 만들고(리디렉션 URI `https://d1lrs3fw18miu9.cloudfront.net/api/v1/mail/gmail/callback`) 그 ID/secret을 `GMAIL_CLIENT_ID`/`GMAIL_CLIENT_SECRET`에 넣습니다. Gmail API 사용 설정, 동의 화면 범위 `gmail.readonly`와 테스트 사용자, Pub/Sub 토픽 `gmail-push`에 `gmail-api-push@system.gserviceaccount.com` 게시자, 푸시 구독(엔드포인트 `…/api/v1/mail/gmail/webhook`, OIDC 토큰, 서비스 계정 `gmail-push-invoker`, audience는 같은 주소)이 있어야 동작합니다
    - `GMAIL_TOKEN_KEY_BASE64`는 `openssl rand -base64 32`로 한 번만 만들고 고정합니다. 바꾸면 기존 refresh token을 읽지 못해 연결한 사람이 모두 재연결합니다
    - 푸시 웹훅 검증은 GCP 서명 키를 직접 확인하므로 AWS IAM 역할은 만들지 않습니다 (`eks/iam/gmail-push-oidc-README.md`)
    - 새로 만듦 `weave/dev/ai-agent`: `LLM_API_KEY`, `GEMINI_API_KEY`, `EMBED_API_KEY` (아직 안 쓰는 값은 빈 문자열)
