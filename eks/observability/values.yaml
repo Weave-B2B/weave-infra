@@ -96,6 +96,10 @@ grafana:
       url: http://weave-tempo.monitoring.svc.cluster.local:3200
       isDefault: false
       editable: false
+  sidecar:
+    datasources:
+      alertmanager:
+        handleGrafanaManagedAlerts: true
 
 prometheusOperator:
   resources:
