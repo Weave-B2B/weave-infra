@@ -277,6 +277,504 @@
           "exp_alerts": []
         }
       ]
+    },
+    {
+      "name": "worker replicas: pending, firing, recovery",
+      "interval": "1m",
+      "input_series": [
+        {
+          "series": "kube_deployment_status_replicas_available{namespace=\"weave-dev-ai-agent\",deployment=\"weave-ai-agent-worker\"}",
+          "values": "0+0x6 1+0x4"
+        },
+        {
+          "series": "kube_deployment_spec_replicas{namespace=\"weave-dev-ai-agent\",deployment=\"weave-ai-agent-worker\"}",
+          "values": "1+0x11"
+        }
+      ],
+      "alert_rule_test": [
+        {
+          "eval_time": "4m",
+          "alertname": "WeaveAppReplicasUnavailable",
+          "exp_alerts": []
+        },
+        {
+          "eval_time": "5m",
+          "alertname": "WeaveAppReplicasUnavailable",
+          "exp_alerts": [
+            {
+              "exp_labels": {
+                "severity": "warning",
+                "environment": "dev",
+                "notification": "weave-discord",
+                "namespace": "weave-dev-ai-agent",
+                "deployment": "weave-ai-agent-worker"
+              },
+              "exp_annotations": {
+                "summary": "서비스 가능한 Pod 수 부족: weave-ai-agent-worker",
+                "description": "weave-dev-ai-agent에서 서비스 가능한 Pod 수가 설정된 목표보다 적은 상태가 5분 지속되었습니다."
+              }
+            }
+          ]
+        },
+        {
+          "eval_time": "8m",
+          "alertname": "WeaveAppReplicasUnavailable",
+          "exp_alerts": []
+        }
+      ]
+    },
+    {
+      "name": "worker replicas: desired zero is intentional",
+      "interval": "1m",
+      "input_series": [
+        {
+          "series": "kube_deployment_status_replicas_available{namespace=\"weave-dev-ai-agent\",deployment=\"weave-ai-agent-worker\"}",
+          "values": "0+0x10"
+        },
+        {
+          "series": "kube_deployment_spec_replicas{namespace=\"weave-dev-ai-agent\",deployment=\"weave-ai-agent-worker\"}",
+          "values": "0+0x10"
+        }
+      ],
+      "alert_rule_test": [
+        {
+          "eval_time": "8m",
+          "alertname": "WeaveAppReplicasUnavailable",
+          "exp_alerts": []
+        }
+      ]
+    },
+    {
+      "name": "Grafana replicas: pending, firing, recovery",
+      "interval": "1m",
+      "input_series": [
+        {
+          "series": "kube_deployment_status_replicas_available{namespace=\"monitoring\",deployment=\"weave-monitoring-grafana\"}",
+          "values": "0+0x6 1+0x4"
+        },
+        {
+          "series": "kube_deployment_spec_replicas{namespace=\"monitoring\",deployment=\"weave-monitoring-grafana\"}",
+          "values": "1+0x11"
+        }
+      ],
+      "alert_rule_test": [
+        {
+          "eval_time": "4m",
+          "alertname": "WeaveObservabilityDeploymentUnavailable",
+          "exp_alerts": []
+        },
+        {
+          "eval_time": "5m",
+          "alertname": "WeaveObservabilityDeploymentUnavailable",
+          "exp_alerts": [
+            {
+              "exp_labels": {
+                "severity": "warning",
+                "environment": "dev",
+                "notification": "weave-discord",
+                "namespace": "monitoring",
+                "deployment": "weave-monitoring-grafana"
+              },
+              "exp_annotations": {
+                "summary": "관측 Deployment 준비 부족: weave-monitoring-grafana",
+                "description": "monitoring에서 Available 복제본이 목표보다 적은 상태가 5분 지속되었습니다. Pod 상태와 컨테이너 종료 로그를 확인하세요."
+              }
+            }
+          ]
+        },
+        {
+          "eval_time": "8m",
+          "alertname": "WeaveObservabilityDeploymentUnavailable",
+          "exp_alerts": []
+        }
+      ]
+    },
+    {
+      "name": "Grafana replicas: desired zero is intentional",
+      "interval": "1m",
+      "input_series": [
+        {
+          "series": "kube_deployment_status_replicas_available{namespace=\"monitoring\",deployment=\"weave-monitoring-grafana\"}",
+          "values": "0+0x10"
+        },
+        {
+          "series": "kube_deployment_spec_replicas{namespace=\"monitoring\",deployment=\"weave-monitoring-grafana\"}",
+          "values": "0+0x10"
+        }
+      ],
+      "alert_rule_test": [
+        {
+          "eval_time": "8m",
+          "alertname": "WeaveObservabilityDeploymentUnavailable",
+          "exp_alerts": []
+        }
+      ]
+    },
+    {
+      "name": "Tempo replicas: pending, firing, recovery",
+      "interval": "1m",
+      "input_series": [
+        {
+          "series": "kube_statefulset_status_replicas_ready{namespace=\"monitoring\",statefulset=\"weave-tempo\"}",
+          "values": "0+0x6 1+0x4"
+        },
+        {
+          "series": "kube_statefulset_replicas{namespace=\"monitoring\",statefulset=\"weave-tempo\"}",
+          "values": "1+0x11"
+        }
+      ],
+      "alert_rule_test": [
+        {
+          "eval_time": "4m",
+          "alertname": "WeaveObservabilityStatefulSetUnavailable",
+          "exp_alerts": []
+        },
+        {
+          "eval_time": "5m",
+          "alertname": "WeaveObservabilityStatefulSetUnavailable",
+          "exp_alerts": [
+            {
+              "exp_labels": {
+                "severity": "warning",
+                "environment": "dev",
+                "notification": "weave-discord",
+                "namespace": "monitoring",
+                "statefulset": "weave-tempo"
+              },
+              "exp_annotations": {
+                "summary": "관측 StatefulSet 준비 부족: weave-tempo",
+                "description": "monitoring에서 Ready 복제본이 목표보다 적은 상태가 5분 지속되었습니다. Pod·PVC·볼륨 연결 상태를 확인하세요."
+              }
+            }
+          ]
+        },
+        {
+          "eval_time": "8m",
+          "alertname": "WeaveObservabilityStatefulSetUnavailable",
+          "exp_alerts": []
+        }
+      ]
+    },
+    {
+      "name": "Tempo replicas: desired zero is intentional",
+      "interval": "1m",
+      "input_series": [
+        {
+          "series": "kube_statefulset_status_replicas_ready{namespace=\"monitoring\",statefulset=\"weave-tempo\"}",
+          "values": "0+0x10"
+        },
+        {
+          "series": "kube_statefulset_replicas{namespace=\"monitoring\",statefulset=\"weave-tempo\"}",
+          "values": "0+0x10"
+        }
+      ],
+      "alert_rule_test": [
+        {
+          "eval_time": "8m",
+          "alertname": "WeaveObservabilityStatefulSetUnavailable",
+          "exp_alerts": []
+        }
+      ]
+    },
+    {
+      "name": "weave-ai-agent-worker-test: short Pending, sustained Pending, recovery",
+      "interval": "1m",
+      "input_series": [
+        {
+          "series": "kube_pod_status_phase{namespace=\"weave-dev-ai-agent\",pod=\"weave-ai-agent-worker-test\",uid=\"new-uid\",phase=\"Pending\"}",
+          "values": "1 1 0 0 1+0x6 0+0x3"
+        }
+      ],
+      "alert_rule_test": [
+        {
+          "eval_time": "2m",
+          "alertname": "WeavePodPending",
+          "exp_alerts": []
+        },
+        {
+          "eval_time": "8m",
+          "alertname": "WeavePodPending",
+          "exp_alerts": []
+        },
+        {
+          "eval_time": "9m",
+          "alertname": "WeavePodPending",
+          "exp_alerts": [
+            {
+              "exp_labels": {
+                "severity": "warning",
+                "environment": "dev",
+                "notification": "weave-discord",
+                "namespace": "weave-dev-ai-agent",
+                "pod": "weave-ai-agent-worker-test",
+                "uid": "new-uid"
+              },
+              "exp_annotations": {
+                "summary": "Pod 실행 대기 지속: weave-ai-agent-worker-test",
+                "description": "Pod가 Pending 상태로 5분 지속되었습니다. Events에서 메모리·CPU·Pod 슬롯 부족, PVC 연결 및 이미지 다운로드 상태를 확인하세요. 기존 Pod가 서비스 중인지는 별도로 확인하세요."
+              }
+            }
+          ]
+        },
+        {
+          "eval_time": "12m",
+          "alertname": "WeavePodPending",
+          "exp_alerts": []
+        }
+      ]
+    },
+    {
+      "name": "grafana-test: short Pending, sustained Pending, recovery",
+      "interval": "1m",
+      "input_series": [
+        {
+          "series": "kube_pod_status_phase{namespace=\"monitoring\",pod=\"grafana-test\",uid=\"new-uid\",phase=\"Pending\"}",
+          "values": "1 1 0 0 1+0x6 0+0x3"
+        }
+      ],
+      "alert_rule_test": [
+        {
+          "eval_time": "2m",
+          "alertname": "WeavePodPending",
+          "exp_alerts": []
+        },
+        {
+          "eval_time": "8m",
+          "alertname": "WeavePodPending",
+          "exp_alerts": []
+        },
+        {
+          "eval_time": "9m",
+          "alertname": "WeavePodPending",
+          "exp_alerts": [
+            {
+              "exp_labels": {
+                "severity": "warning",
+                "environment": "dev",
+                "notification": "weave-discord",
+                "namespace": "monitoring",
+                "pod": "grafana-test",
+                "uid": "new-uid"
+              },
+              "exp_annotations": {
+                "summary": "Pod 실행 대기 지속: grafana-test",
+                "description": "Pod가 Pending 상태로 5분 지속되었습니다. Events에서 메모리·CPU·Pod 슬롯 부족, PVC 연결 및 이미지 다운로드 상태를 확인하세요. 기존 Pod가 서비스 중인지는 별도로 확인하세요."
+              }
+            }
+          ]
+        },
+        {
+          "eval_time": "12m",
+          "alertname": "WeavePodPending",
+          "exp_alerts": []
+        }
+      ]
+    },
+    {
+      "name": "unrelated namespace excluded",
+      "interval": "1m",
+      "input_series": [
+        {
+          "series": "kube_pod_status_phase{namespace=\"other\",pod=\"other\",uid=\"other\",phase=\"Pending\"}",
+          "values": "1+0x10"
+        }
+      ],
+      "alert_rule_test": [
+        {
+          "eval_time": "8m",
+          "alertname": "WeavePodPending",
+          "exp_alerts": []
+        }
+      ]
+    },
+    {
+      "name": "worker: restart pending, firing, recovery",
+      "interval": "1m",
+      "input_series": [
+        {
+          "series": "kube_pod_container_status_restarts_total{namespace=\"weave-dev-ai-agent\",pod=\"weave-ai-agent-worker-test\",container=\"worker\",uid=\"new-uid\"}",
+          "values": "0 0 0 1 2 3 3+0x25"
+        }
+      ],
+      "alert_rule_test": [
+        {
+          "eval_time": "5m",
+          "alertname": "WeaveAppContainerRestarting",
+          "exp_alerts": []
+        },
+        {
+          "eval_time": "8m",
+          "alertname": "WeaveAppContainerRestarting",
+          "exp_alerts": [
+            {
+              "exp_labels": {
+                "severity": "warning",
+                "environment": "dev",
+                "notification": "weave-discord",
+                "namespace": "weave-dev-ai-agent",
+                "pod": "weave-ai-agent-worker-test",
+                "container": "worker"
+              },
+              "exp_annotations": {
+                "summary": "앱 컨테이너 반복 재시작: weave-ai-agent-worker-test",
+                "description": "worker의 최근 15분 재시작 증가량이 3회 이상인 상태가 2분 지속되었습니다."
+              }
+            }
+          ]
+        },
+        {
+          "eval_time": "25m",
+          "alertname": "WeaveAppContainerRestarting",
+          "exp_alerts": []
+        }
+      ]
+    },
+    {
+      "name": "worker: recent OOM and expired record",
+      "interval": "1m",
+      "input_series": [
+        {
+          "series": "kube_pod_container_status_last_terminated_reason{namespace=\"weave-dev-ai-agent\",pod=\"weave-ai-agent-worker-test\",container=\"worker\",uid=\"new-uid\",reason=\"OOMKilled\"}",
+          "values": "1+0x20"
+        },
+        {
+          "series": "kube_pod_container_status_last_terminated_timestamp{namespace=\"weave-dev-ai-agent\",pod=\"weave-ai-agent-worker-test\",container=\"worker\",uid=\"new-uid\"}",
+          "values": "60+0x20"
+        }
+      ],
+      "alert_rule_test": [
+        {
+          "eval_time": "2m",
+          "alertname": "WeaveAppContainerOOMKilled",
+          "exp_alerts": [
+            {
+              "exp_labels": {
+                "severity": "warning",
+                "environment": "dev",
+                "notification": "weave-discord",
+                "namespace": "weave-dev-ai-agent",
+                "pod": "weave-ai-agent-worker-test",
+                "container": "worker",
+                "uid": "new-uid"
+              },
+              "exp_annotations": {
+                "summary": "앱 컨테이너 메모리 부족 종료: weave-ai-agent-worker-test",
+                "description": "worker에서 최근 10분 이내 OOMKilled 종료가 확인됐습니다. 메모리 사용량과 제한값을 확인하세요."
+              }
+            }
+          ]
+        },
+        {
+          "eval_time": "12m",
+          "alertname": "WeaveAppContainerOOMKilled",
+          "exp_alerts": []
+        }
+      ]
+    },
+    {
+      "name": "grafana: restart pending, firing, recovery",
+      "interval": "1m",
+      "input_series": [
+        {
+          "series": "kube_pod_container_status_restarts_total{namespace=\"monitoring\",pod=\"grafana-test\",container=\"grafana\",uid=\"new-uid\"}",
+          "values": "0 0 0 1 2 3 3+0x25"
+        }
+      ],
+      "alert_rule_test": [
+        {
+          "eval_time": "5m",
+          "alertname": "WeaveObservabilityContainerRestarting",
+          "exp_alerts": []
+        },
+        {
+          "eval_time": "8m",
+          "alertname": "WeaveObservabilityContainerRestarting",
+          "exp_alerts": [
+            {
+              "exp_labels": {
+                "severity": "warning",
+                "environment": "dev",
+                "notification": "weave-discord",
+                "namespace": "monitoring",
+                "pod": "grafana-test",
+                "container": "grafana"
+              },
+              "exp_annotations": {
+                "summary": "관측 컨테이너 반복 재시작: grafana-test",
+                "description": "grafana의 최근 15분 재시작 증가량이 3회 이상인 상태가 2분 지속되었습니다. 직전 종료 로그와 종료 사유를 확인하세요."
+              }
+            }
+          ]
+        },
+        {
+          "eval_time": "25m",
+          "alertname": "WeaveObservabilityContainerRestarting",
+          "exp_alerts": []
+        }
+      ]
+    },
+    {
+      "name": "grafana: recent OOM and expired record",
+      "interval": "1m",
+      "input_series": [
+        {
+          "series": "kube_pod_container_status_last_terminated_reason{namespace=\"monitoring\",pod=\"grafana-test\",container=\"grafana\",uid=\"new-uid\",reason=\"OOMKilled\"}",
+          "values": "1+0x20"
+        },
+        {
+          "series": "kube_pod_container_status_last_terminated_timestamp{namespace=\"monitoring\",pod=\"grafana-test\",container=\"grafana\",uid=\"new-uid\"}",
+          "values": "60+0x20"
+        }
+      ],
+      "alert_rule_test": [
+        {
+          "eval_time": "2m",
+          "alertname": "WeaveObservabilityContainerOOMKilled",
+          "exp_alerts": [
+            {
+              "exp_labels": {
+                "severity": "warning",
+                "environment": "dev",
+                "notification": "weave-discord",
+                "namespace": "monitoring",
+                "pod": "grafana-test",
+                "container": "grafana",
+                "uid": "new-uid"
+              },
+              "exp_annotations": {
+                "summary": "관측 컨테이너 메모리 부족 종료: grafana-test",
+                "description": "grafana에서 최근 10분 이내 OOMKilled 종료가 확인됐습니다. 메모리 사용량과 제한값을 확인하세요."
+              }
+            }
+          ]
+        },
+        {
+          "eval_time": "12m",
+          "alertname": "WeaveObservabilityContainerOOMKilled",
+          "exp_alerts": []
+        }
+      ]
+    },
+    {
+      "name": "monitoring OOM: different UID must not join",
+      "interval": "1m",
+      "input_series": [
+        {
+          "series": "kube_pod_container_status_last_terminated_reason{namespace=\"monitoring\",pod=\"grafana-test\",container=\"grafana\",uid=\"new-uid\",reason=\"OOMKilled\"}",
+          "values": "1+0x20"
+        },
+        {
+          "series": "kube_pod_container_status_last_terminated_timestamp{namespace=\"monitoring\",pod=\"grafana-test\",container=\"grafana\",uid=\"old-uid\"}",
+          "values": "60+0x20"
+        }
+      ],
+      "alert_rule_test": [
+        {
+          "eval_time": "2m",
+          "alertname": "WeaveObservabilityContainerOOMKilled",
+          "exp_alerts": []
+        }
+      ]
     }
   ]
 }

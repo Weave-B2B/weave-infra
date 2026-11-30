@@ -5,7 +5,7 @@ raw=source.read_text()
 spec=raw.split('\nspec:\n',1)[1]
 (out/'rules.generated.yaml').write_text(textwrap.dedent(spec))
 names=['WeaveAppContainerRestarting','WeaveAppContainerOOMKilled','WeaveBackendMetricsTargetMissing','WeaveAIMetricsTargetMissing']
-blocks={n:re.split(r'\n        - alert:',raw.split('- alert: '+n+'\n',1)[1],1)[0] for n in names}
+blocks={n:re.split(r'\n        - alert:',raw.split('- alert: '+n+'\n',1)[1],maxsplit=1)[0] for n in names}
 def expected(n,extra):
  b=blocks[n]; labels={'severity':'warning','environment':'dev','notification':'weave-discord',**extra}
  if n.endswith('TargetMissing'):
@@ -34,3 +34,46 @@ for n,app in [(names[2],'weave-backend'),(names[3],'weave-ai')]:
  tests.append({'name':app+': disappearance, pending, firing, recovery','interval':'1m','input_series':[{'series':series,'values':'1+0x2 stale _x12 1+0x10'}],'alert_rule_test':[check(n,'6m'),check(n,'8m',{}),check(n,'16m')]})
 (out/'rules.test.yaml').write_text(json.dumps({'rule_files':['rules.generated.yaml'],'evaluation_interval':'1m','tests':tests},ensure_ascii=False,indent=2)+'\n')
 print(f'{len(tests)} scenarios / '+str(sum(len(t['alert_rule_test']) for t in tests))+' assertions generated')
+
+
+# 워커 및 관측 도구의 장애·대기·복구 시나리오.
+extra_names = [
+ 'WeaveAppReplicasUnavailable', 'WeavePodPending',
+ 'WeaveObservabilityDeploymentUnavailable', 'WeaveObservabilityStatefulSetUnavailable',
+ 'WeaveObservabilityContainerRestarting', 'WeaveObservabilityContainerOOMKilled'
+]
+blocks.update({n: re.split(r'\n        - alert:', raw.split('- alert: '+n+'\n', 1)[1], maxsplit=1)[0] for n in extra_names})
+
+def series(metric, labels, values):
+ return {'series': metric+'{'+','.join(k+'="'+v+'"' for k,v in labels.items())+'}', 'values': values}
+
+worker={'namespace':'weave-dev-ai-agent','deployment':'weave-ai-agent-worker'}
+grafana={'namespace':'monitoring','deployment':'weave-monitoring-grafana'}
+for title, name, lbl, actual, desired in [
+ ('worker replicas', 'WeaveAppReplicasUnavailable', worker, 'kube_deployment_status_replicas_available', 'kube_deployment_spec_replicas'),
+ ('Grafana replicas', 'WeaveObservabilityDeploymentUnavailable', grafana, 'kube_deployment_status_replicas_available', 'kube_deployment_spec_replicas'),
+ ('Tempo replicas', 'WeaveObservabilityStatefulSetUnavailable', {'namespace':'monitoring','statefulset':'weave-tempo'}, 'kube_statefulset_status_replicas_ready', 'kube_statefulset_replicas')
+]:
+ tests.append({'name':title+': pending, firing, recovery','interval':'1m','input_series':[series(actual,lbl,'0+0x6 1+0x4'),series(desired,lbl,'1+0x11')],'alert_rule_test':[check(name,'4m'),check(name,'5m',lbl),check(name,'8m')]})
+ tests.append({'name':title+': desired zero is intentional','interval':'1m','input_series':[series(actual,lbl,'0+0x10'),series(desired,lbl,'0+0x10')],'alert_rule_test':[check(name,'8m')]})
+
+for ns,pod in [('weave-dev-ai-agent','weave-ai-agent-worker-test'),('monitoring','grafana-test')]:
+ lbl={'namespace':ns,'pod':pod,'uid':'new-uid'}
+ tests.append({'name':pod+': short Pending, sustained Pending, recovery','interval':'1m','input_series':[series('kube_pod_status_phase',{**lbl,'phase':'Pending'},'1 1 0 0 1+0x6 0+0x3')],'alert_rule_test':[check('WeavePodPending','2m'),check('WeavePodPending','8m'),check('WeavePodPending','9m',lbl),check('WeavePodPending','12m')]})
+tests.append({'name':'unrelated namespace excluded','interval':'1m','input_series':[series('kube_pod_status_phase',{'namespace':'other','pod':'other','uid':'other','phase':'Pending'},'1+0x10')],'alert_rule_test':[check('WeavePodPending','8m')]})
+
+for ns,pod,container,restart,oom in [
+ ('weave-dev-ai-agent','weave-ai-agent-worker-test','worker','WeaveAppContainerRestarting','WeaveAppContainerOOMKilled'),
+ ('monitoring','grafana-test','grafana','WeaveObservabilityContainerRestarting','WeaveObservabilityContainerOOMKilled')
+]:
+ lbl={'namespace':ns,'pod':pod,'container':container}
+ tests.append({'name':container+': restart pending, firing, recovery','interval':'1m','input_series':[series('kube_pod_container_status_restarts_total',{**lbl,'uid':'new-uid'},'0 0 0 1 2 3 3+0x25')],'alert_rule_test':[check(restart,'5m'),check(restart,'8m',lbl),check(restart,'25m')]})
+ olbl={**lbl,'uid':'new-uid'}
+ reason=series('kube_pod_container_status_last_terminated_reason',{**olbl,'reason':'OOMKilled'},'1+0x20')
+ stamp=series('kube_pod_container_status_last_terminated_timestamp',olbl,'60+0x20')
+ tests.append({'name':container+': recent OOM and expired record','interval':'1m','input_series':[reason,stamp],'alert_rule_test':[check(oom,'2m',olbl),check(oom,'12m')]})
+ if ns=='monitoring':
+  tests.append({'name':'monitoring OOM: different UID must not join','interval':'1m','input_series':[reason,series('kube_pod_container_status_last_terminated_timestamp',{**olbl,'uid':'old-uid'},'60+0x20')],'alert_rule_test':[check(oom,'2m')]})
+
+(out/'rules.test.yaml').write_text(json.dumps({'rule_files':['rules.generated.yaml'],'evaluation_interval':'1m','tests':tests},ensure_ascii=False,indent=2)+'\n')
+print(f'Expanded suite: {len(tests)} scenarios / '+str(sum(len(t['alert_rule_test']) for t in tests))+' assertions generated')

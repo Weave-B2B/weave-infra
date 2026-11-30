@@ -13,12 +13,12 @@ spec:
           expr: |
             kube_deployment_status_replicas_available{
               namespace=~"weave-dev-backend|weave-dev-ai-agent",
-              deployment=~"weave-backend|weave-ai-agent"
+              deployment=~"weave-backend|weave-ai-agent|weave-ai-agent-worker"
             }
             <
             kube_deployment_spec_replicas{
               namespace=~"weave-dev-backend|weave-dev-ai-agent",
-              deployment=~"weave-backend|weave-ai-agent"
+              deployment=~"weave-backend|weave-ai-agent|weave-ai-agent-worker"
             }
           for: 5m
           labels:
@@ -62,7 +62,7 @@ spec:
             max by (namespace, pod, container) (
               increase(kube_pod_container_status_restarts_total{
                 namespace=~"weave-dev-backend|weave-dev-ai-agent",
-                container=~"backend|ai-agent"
+                container!=""
               }[15m])
             ) >= 3
           for: 2m
@@ -80,7 +80,7 @@ spec:
               max by (namespace, pod, container, uid) (
                 kube_pod_container_status_last_terminated_reason{
                   namespace=~"weave-dev-backend|weave-dev-ai-agent",
-                  container=~"backend|ai-agent",
+                  container!="",
                   reason="OOMKilled"
                 }
               ) == 1
@@ -90,7 +90,7 @@ spec:
               max by (namespace, pod, container, uid) (
                 kube_pod_container_status_last_terminated_timestamp{
                   namespace=~"weave-dev-backend|weave-dev-ai-agent",
-                  container=~"backend|ai-agent"
+                  container!=""
                 }
               ) > time() - 600
             )
@@ -132,3 +132,99 @@ spec:
           annotations:
             summary: 'AI 메트릭 수집 대상 누락'
             description: 'AI up 시계열이 5분간 없고 해당 상태가 1분 더 지속되었습니다. ServiceMonitor·Service·대상 라벨을 확인하세요.'
+
+
+        - alert: WeavePodPending
+          expr: |
+            max by (namespace, pod, uid) (
+              kube_pod_status_phase{
+                namespace=~"weave-dev-backend|weave-dev-ai-agent|monitoring",
+                phase="Pending"
+              }
+            ) == 1
+          for: 5m
+          labels:
+            severity: warning
+            environment: dev
+            notification: weave-discord
+          annotations:
+            summary: 'Pod 실행 대기 지속: {{ $labels.pod }}'
+            description: 'Pod가 Pending 상태로 5분 지속되었습니다. Events에서 메모리·CPU·Pod 슬롯 부족, PVC 연결 및 이미지 다운로드 상태를 확인하세요. 기존 Pod가 서비스 중인지는 별도로 확인하세요.'
+
+        - alert: WeaveObservabilityDeploymentUnavailable
+          expr: |
+            max by (namespace, deployment) (
+              kube_deployment_status_replicas_available{namespace="monitoring"}
+            )
+            < on (namespace, deployment)
+            max by (namespace, deployment) (
+              kube_deployment_spec_replicas{namespace="monitoring"}
+            )
+          for: 5m
+          labels:
+            severity: warning
+            environment: dev
+            notification: weave-discord
+          annotations:
+            summary: '관측 Deployment 준비 부족: {{ $labels.deployment }}'
+            description: '{{ $labels.namespace }}에서 Available 복제본이 목표보다 적은 상태가 5분 지속되었습니다. Pod 상태와 컨테이너 종료 로그를 확인하세요.'
+
+        - alert: WeaveObservabilityStatefulSetUnavailable
+          expr: |
+            max by (namespace, statefulset) (
+              kube_statefulset_status_replicas_ready{namespace="monitoring"}
+            )
+            < on (namespace, statefulset)
+            max by (namespace, statefulset) (
+              kube_statefulset_replicas{namespace="monitoring"}
+            )
+          for: 5m
+          labels:
+            severity: warning
+            environment: dev
+            notification: weave-discord
+          annotations:
+            summary: '관측 StatefulSet 준비 부족: {{ $labels.statefulset }}'
+            description: '{{ $labels.namespace }}에서 Ready 복제본이 목표보다 적은 상태가 5분 지속되었습니다. Pod·PVC·볼륨 연결 상태를 확인하세요.'
+
+        - alert: WeaveObservabilityContainerRestarting
+          expr: |
+            max by (namespace, pod, container) (
+              increase(kube_pod_container_status_restarts_total{
+                namespace="monitoring", container!=""
+              }[15m])
+            ) >= 3
+          for: 2m
+          labels:
+            severity: warning
+            environment: dev
+            notification: weave-discord
+          annotations:
+            summary: '관측 컨테이너 반복 재시작: {{ $labels.pod }}'
+            description: '{{ $labels.container }}의 최근 15분 재시작 증가량이 3회 이상인 상태가 2분 지속되었습니다. 직전 종료 로그와 종료 사유를 확인하세요.'
+
+        - alert: WeaveObservabilityContainerOOMKilled
+          expr: |
+            (
+              max by (namespace, pod, container, uid) (
+                kube_pod_container_status_last_terminated_reason{
+                  namespace="monitoring", container!="", reason="OOMKilled"
+                }
+              ) == 1
+            )
+            and on (namespace, pod, container, uid)
+            (
+              max by (namespace, pod, container, uid) (
+                kube_pod_container_status_last_terminated_timestamp{
+                  namespace="monitoring", container!=""
+                }
+              ) > time() - 600
+            )
+          for: 0m
+          labels:
+            severity: warning
+            environment: dev
+            notification: weave-discord
+          annotations:
+            summary: '관측 컨테이너 메모리 부족 종료: {{ $labels.pod }}'
+            description: '{{ $labels.container }}에서 최근 10분 이내 OOMKilled 종료가 확인됐습니다. 메모리 사용량과 제한값을 확인하세요.'
