@@ -20,6 +20,40 @@ alertmanager:
     # 초기 구성은 emptyDir 사용. 재기동 시 silence/알림 이력이 초기화될 수 있습니다.
     storage: {}
   config:
+    inhibit_rules:
+      - source_matchers:
+          - 'severity="critical"'
+        target_matchers:
+          - 'severity=~"warning|info"'
+        equal: ['namespace', 'alertname']
+
+      - source_matchers:
+          - 'severity="warning"'
+        target_matchers:
+          - 'severity="info"'
+        equal: ['namespace', 'alertname']
+
+      - source_matchers:
+          - 'alertname="InfoInhibitor"'
+        target_matchers:
+          - 'severity="info"'
+        equal: ['namespace']
+
+      - target_matchers:
+          - 'alertname="InfoInhibitor"'
+
+      # 동일 환경·동일 DB의 Critical이 발생하면 RDS Warning 억제
+      - source_matchers:
+          - 'severity="critical"'
+          - 'alert_category="rds-storage"'
+          - 'notification="weave-discord"'
+          - 'db_instance=~".+"'
+        target_matchers:
+          - 'severity="warning"'
+          - 'alert_category="rds-storage"'
+          - 'notification="weave-discord"'
+          - 'db_instance=~".+"'
+        equal: ['environment', 'db_instance']
     global:
       resolve_timeout: 5m
     route:

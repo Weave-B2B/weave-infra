@@ -1,0 +1,10 @@
+apiVersion: 1
+contactPoints:
+    - orgId: 1
+      name: weave-external-alertmanager
+      receivers:
+        - uid: cg5u0sqhl0ni8c
+          type: prometheus-alertmanager
+          settings:
+            url: "http://weave-monitoring-kube-prom-alertmanager.monitoring.svc.cluster.local:9093"
+          disableResolveMessage: false

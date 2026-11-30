@@ -1,0 +1,420 @@
+apiVersion: 1
+groups:
+    - orgId: 1
+      name: weave-cloudwatch
+      folder: 00-weave
+      interval: 1m
+      rules:
+        - uid: dg5u2v3187u2oa
+          title: WeaveRDSStorageLowWarning-main
+          condition: C
+          data:
+            - refId: A
+              relativeTimeRange:
+                from: 600
+                to: 0
+              datasourceUid: eg4r6nrmoh14wa
+              model:
+                datasource:
+                    type: cloudwatch
+                    uid: eg4r6nrmoh14wa
+                dimensions:
+                    DBInstanceIdentifier: weave-dev-db
+                expression: ""
+                hide: false
+                id: ""
+                instant: true
+                intervalMs: 1000
+                label: ""
+                logGroups: []
+                matchExact: false
+                maxDataPoints: 43200
+                metricEditorMode: 0
+                metricName: FreeStorageSpace
+                metricQueryType: 0
+                namespace: AWS/RDS
+                period: "60"
+                queryLanguage: CWLI
+                queryMode: Metrics
+                refId: A
+                region: ap-northeast-2
+                sqlExpression: ""
+                statistic: Average
+            - refId: reducer
+              queryType: expression
+              datasourceUid: __expr__
+              model:
+                conditions:
+                    - evaluator:
+                        params:
+                            - 0
+                            - 0
+                        type: gt
+                      operator:
+                        type: and
+                      query:
+                        params: []
+                      reducer:
+                        params: []
+                        type: avg
+                      type: query
+                datasource:
+                    name: Expression
+                    type: __expr__
+                    uid: __expr__
+                expression: A
+                intervalMs: 1000
+                maxDataPoints: 43200
+                reducer: last
+                refId: reducer
+                type: reduce
+            - refId: C
+              queryType: expression
+              datasourceUid: __expr__
+              model:
+                conditions:
+                    - evaluator:
+                        params:
+                            - 4.294967296e+09
+                        type: lt
+                      operator:
+                        type: and
+                      query:
+                        params:
+                            - C
+                      reducer:
+                        params: []
+                        type: last
+                      type: query
+                datasource:
+                    type: __expr__
+                    uid: __expr__
+                expression: reducer
+                intervalMs: 1000
+                maxDataPoints: 43200
+                refId: C
+                type: threshold
+          noDataState: NoData
+          execErrState: Error
+          for: 10m
+          annotations:
+            description: weave-dev-db의 남은 저장 공간이 4GiB 미만인 상태가 10분 지속되었습니다. 저장 공간 추이와 자동 확장 상태를 확인하세요.
+            summary: 메인 RDS 저장 공간 부족 · Warning
+          labels:
+            alert_category: rds-storage
+            db_instance: weave-dev-db
+            environment: dev
+            notification: weave-discord
+            severity: warning
+          isPaused: false
+          notification_settings:
+            receiver: weave-external-alertmanager
+        - uid: dg5u37gya64u8a
+          title: WeaveRDSStorageLowCritical-main
+          condition: C
+          data:
+            - refId: A
+              relativeTimeRange:
+                from: 600
+                to: 0
+              datasourceUid: eg4r6nrmoh14wa
+              model:
+                datasource:
+                    type: cloudwatch
+                    uid: eg4r6nrmoh14wa
+                dimensions:
+                    DBInstanceIdentifier: weave-dev-db
+                expression: ""
+                id: ""
+                instant: true
+                intervalMs: 1000
+                label: ""
+                logGroups: []
+                matchExact: false
+                maxDataPoints: 43200
+                metricEditorMode: 0
+                metricName: FreeStorageSpace
+                metricQueryType: 0
+                namespace: AWS/RDS
+                period: "60"
+                queryLanguage: CWLI
+                queryMode: Metrics
+                refId: A
+                region: ap-northeast-2
+                sqlExpression: ""
+                statistic: Average
+            - refId: reducer
+              queryType: expression
+              datasourceUid: __expr__
+              model:
+                conditions:
+                    - evaluator:
+                        params:
+                            - 0
+                            - 0
+                        type: gt
+                      operator:
+                        type: and
+                      query:
+                        params: []
+                      reducer:
+                        params: []
+                        type: avg
+                      type: query
+                datasource:
+                    name: Expression
+                    type: __expr__
+                    uid: __expr__
+                expression: A
+                intervalMs: 1000
+                maxDataPoints: 43200
+                reducer: last
+                refId: reducer
+                type: reduce
+            - refId: C
+              queryType: expression
+              datasourceUid: __expr__
+              model:
+                conditions:
+                    - evaluator:
+                        params:
+                            - 2.147483648e+09
+                        type: lt
+                      operator:
+                        type: and
+                      query:
+                        params:
+                            - C
+                      reducer:
+                        params: []
+                        type: last
+                      type: query
+                datasource:
+                    type: __expr__
+                    uid: __expr__
+                expression: reducer
+                intervalMs: 1000
+                maxDataPoints: 43200
+                refId: C
+                type: threshold
+          noDataState: NoData
+          execErrState: Error
+          for: 5m
+          annotations:
+            description: weave-dev-db의 남은 저장 공간이 2GiB 미만인 상태가 5분 지속되었습니다. 저장 공간 추이와 자동 확장 진행 여부를 확인하고 조치하세요.
+            summary: 메인 RDS 저장 공간 부족 · Critical
+          labels:
+            alert_category: rds-storage
+            db_instance: weave-dev-db
+            environment: dev
+            notification: weave-discord
+            severity: critical
+          isPaused: false
+          notification_settings:
+            receiver: weave-external-alertmanager
+        - uid: eg5u3opcsaakgf
+          title: WeaveRDSStorageLowCritical-vector
+          condition: C
+          data:
+            - refId: A
+              relativeTimeRange:
+                from: 600
+                to: 0
+              datasourceUid: eg4r6nrmoh14wa
+              model:
+                datasource:
+                    type: cloudwatch
+                    uid: eg4r6nrmoh14wa
+                dimensions:
+                    DBInstanceIdentifier: weave-dev-vector-db
+                expression: ""
+                id: ""
+                instant: true
+                intervalMs: 1000
+                label: ""
+                logGroups: []
+                matchExact: false
+                maxDataPoints: 43200
+                metricEditorMode: 0
+                metricName: FreeStorageSpace
+                metricQueryType: 0
+                namespace: AWS/RDS
+                period: "60"
+                queryLanguage: CWLI
+                queryMode: Metrics
+                refId: A
+                region: ap-northeast-2
+                sqlExpression: ""
+                statistic: Average
+            - refId: reducer
+              queryType: expression
+              datasourceUid: __expr__
+              model:
+                conditions:
+                    - evaluator:
+                        params:
+                            - 0
+                            - 0
+                        type: gt
+                      operator:
+                        type: and
+                      query:
+                        params: []
+                      reducer:
+                        params: []
+                        type: avg
+                      type: query
+                datasource:
+                    name: Expression
+                    type: __expr__
+                    uid: __expr__
+                expression: A
+                intervalMs: 1000
+                maxDataPoints: 43200
+                reducer: last
+                refId: reducer
+                type: reduce
+            - refId: C
+              queryType: expression
+              datasourceUid: __expr__
+              model:
+                conditions:
+                    - evaluator:
+                        params:
+                            - 2.147483648e+09
+                        type: lt
+                      operator:
+                        type: and
+                      query:
+                        params:
+                            - C
+                      reducer:
+                        params: []
+                        type: last
+                      type: query
+                datasource:
+                    type: __expr__
+                    uid: __expr__
+                expression: reducer
+                intervalMs: 1000
+                maxDataPoints: 43200
+                refId: C
+                type: threshold
+          noDataState: NoData
+          execErrState: Error
+          for: 5m
+          annotations:
+            description: weave-dev-vector-db의 남은 저장 공간이 2GiB 미만인 상태가 5분 지속되었습니다. 저장 공간 추이와 자동 확장 진행 여부를 확인하고 조치하세요.
+            summary: 벡터 RDS 저장 공간 부족 · Critical
+          labels:
+            alert_category: rds-storage
+            db_instance: weave-dev-vector-db
+            environment: dev
+            notification: weave-discord
+            severity: critical
+          isPaused: false
+          notification_settings:
+            receiver: weave-external-alertmanager
+        - uid: fg5u4indj8e0wc
+          title: WeaveRDSStorageLowWarning-vector
+          condition: C
+          data:
+            - refId: A
+              relativeTimeRange:
+                from: 600
+                to: 0
+              datasourceUid: eg4r6nrmoh14wa
+              model:
+                datasource:
+                    type: cloudwatch
+                    uid: eg4r6nrmoh14wa
+                dimensions:
+                    DBInstanceIdentifier: weave-dev-vector-db
+                expression: ""
+                id: ""
+                instant: true
+                intervalMs: 1000
+                label: ""
+                logGroups: []
+                matchExact: false
+                maxDataPoints: 43200
+                metricEditorMode: 0
+                metricName: FreeStorageSpace
+                metricQueryType: 0
+                namespace: AWS/RDS
+                period: "60"
+                queryLanguage: CWLI
+                queryMode: Metrics
+                refId: A
+                region: ap-northeast-2
+                sqlExpression: ""
+                statistic: Average
+            - refId: reducer
+              queryType: expression
+              datasourceUid: __expr__
+              model:
+                conditions:
+                    - evaluator:
+                        params:
+                            - 0
+                            - 0
+                        type: gt
+                      operator:
+                        type: and
+                      query:
+                        params: []
+                      reducer:
+                        params: []
+                        type: avg
+                      type: query
+                datasource:
+                    name: Expression
+                    type: __expr__
+                    uid: __expr__
+                expression: A
+                intervalMs: 1000
+                maxDataPoints: 43200
+                reducer: last
+                refId: reducer
+                type: reduce
+            - refId: C
+              queryType: expression
+              datasourceUid: __expr__
+              model:
+                conditions:
+                    - evaluator:
+                        params:
+                            - 4.294967296e+09
+                        type: lt
+                      operator:
+                        type: and
+                      query:
+                        params:
+                            - C
+                      reducer:
+                        params: []
+                        type: last
+                      type: query
+                datasource:
+                    type: __expr__
+                    uid: __expr__
+                expression: reducer
+                intervalMs: 1000
+                maxDataPoints: 43200
+                refId: C
+                type: threshold
+          noDataState: NoData
+          execErrState: Error
+          for: 10m
+          annotations:
+            description: weave-dev-vector-db의 남은 저장 공간이 4GiB 미만인 상태가 10분 지속되었습니다. 저장 공간 추이와 자동 확장 상태를 확인하세요.
+            summary: 벡터 RDS 저장 공간 부족 · Warning
+          labels:
+            alert_category: rds-storage
+            db_instance: weave-dev-vector-db
+            environment: dev
+            notification: weave-discord
+            severity: warning
+          isPaused: false
+          notification_settings:
+            receiver: weave-external-alertmanager
