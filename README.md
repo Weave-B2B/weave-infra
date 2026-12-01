@@ -78,6 +78,11 @@ docker compose -f compose.local.yaml up -d --build backend
 docker compose -f compose.local.yaml down       # 컨테이너만 삭제, DB 데이터 유지
 docker compose -f compose.local.yaml down -v    # DB 데이터(볼륨)까지 삭제
 ```
+AI 서버·워커를 `--profile ai`로 띄웠다면 끌 때도 프로필을 붙인다. 붙이지 않으면 AI 컨테이너가 남아 8000을 계속 쓴다(MSA 로컬 환경과 포트가 겹친다).
+```bash
+docker compose -f compose.local.yaml --profile ai down       # AI까지 컨테이너 삭제, 데이터 유지
+docker compose -f compose.local.yaml --profile ai down -v    # AI까지, DB 데이터(볼륨)까지 삭제
+```
 
 ## MSA 로컬 실행 (`compose.local-msa.yaml`)
 
