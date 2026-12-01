@@ -1,7 +1,16 @@
 # 로컬 개발용 전체 실행 환경
 #   docker compose -f compose.local.yaml up -d --build
 # weave-backend 저장소가 이 저장소와 같은 상위 디렉터리에 있어야 한다 (../weave-backend)
+# 백엔드 비밀값(JWT 키 등)은 .env에 넣는다 (.env.example 참고, git에 올리지 않음)
 name: weave-local
+
+# 백엔드 ↔ AI가 주고받는 SQS 큐 (init/localstack/02-create-queues.sh가 만든다). 컨테이너끼리는 localstack 이름으로 접속한다
+x-sqs-queues: &sqs-queues
+  SQS_ENDPOINT: http://localstack:4566
+  SQS_INDEX_REQUEST_URL: http://localstack:4566/000000000000/weave-dev-index-request
+  SQS_INDEX_RESULT_URL: http://localstack:4566/000000000000/weave-dev-index-result
+  SQS_ANALYSIS_REQUEST_URL: http://localstack:4566/000000000000/weave-dev-analysis-request
+  SQS_ANALYSIS_RESULT_URL: http://localstack:4566/000000000000/weave-dev-analysis-result
 
 services:
   backend:
@@ -20,6 +29,16 @@ services:
       # Postman·브라우저에 주는 업로드/다운로드 주소(Presigned URL)는 내 PC 기준 localhost로 만든다
       S3_ENDPOINT: http://localstack:4566
       S3_PUBLIC_ENDPOINT: http://localhost:${LOCALSTACK_PORT:-4566}
+      # 필수 비밀값: 이미지에는 application-secret.yml이 없으므로 .env에서 넣는다 (openssl rand -base64 32).
+      # 비어 있으면 백엔드가 기동하지 못한다
+      APP_JWT_SECRET_BASE64: ${APP_JWT_SECRET_BASE64:-}
+      # 비우면 Google 로그인만 안 되고 이메일 가입·로그인은 된다
+      GOOGLE_CLIENT_ID: ${GOOGLE_CLIENT_ID:-}
+      # AI ↔ 백엔드 내부 API 토큰 (AI의 BACKEND_INTERNAL_TOKEN과 같은 값)
+      INTERNAL_SERVICE_TOKEN: ${INTERNAL_SERVICE_TOKEN:-local-internal-token}
+      # AI와는 SQS 큐로 주고받는다
+      AI_SERVER_BASE_URL: http://ai:8000
+      <<: *sqs-queues
     ports:
       - "${BACKEND_PORT:-8080}:8080"
     depends_on:
