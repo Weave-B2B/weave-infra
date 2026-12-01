@@ -204,7 +204,8 @@ docker exec weave-localstack awslocal sqs get-queue-attributes \
 | `project-service` | `weave-msa-project` | `../weave-msa/project-service/Dockerfile` | 8083 | 프로젝트·문서·기준선·단가표 |
 | `change-service` | `weave-msa-change` | `../weave-msa/change-service/Dockerfile` | 8085 | 변경 요청·견적·합의·AI 분석 요청 |
 | `billing-service` | `weave-msa-billing` | `../weave-msa/billing-service/Dockerfile` | 8082 | 실행·검수·청구·정산 |
-| `ai-agent` / `ai-worker` | `weave-msa-ai-agent` / `weave-msa-ai-worker` | `../weave-ai-agent/Dockerfile` | 8000 / - | AI API 서버 / 큐 처리 워커 |
+| `ai-agent` | `weave-msa-ai-agent` | `../weave-ai-agent/Dockerfile` | 8000 | AI API 서버(서비스가 HTTP로 부름) |
+| `ai-worker` | `weave-msa-ai-worker` | `../weave-ai-agent/Dockerfile`(같은 이미지) | 없음(큐만 처리) | SQS 요청 큐에서 메시지를 꺼내 처리하는 워커. 밖에서 접속하지 않아 포트를 열지 않는다 |
 | `backend-gateway` | `weave-msa-backend-gateway` | `nginx:1.27-alpine` | 8080 | 로컬 입구(운영 Ingress 역할): 사용자 API `/api/v1`을 서비스 4개에, AI 전용 `/internal`을 project·change에 경로로 나눠 보냄 |
 | `postgres` | `weave-msa-postgres` | `pgvector/pgvector:pg16` | 5432 | DB 하나에 서비스별 스키마(`identity`·`project`·`change`·`billing`), AI 색인 벡터 |
 | `localstack` | `weave-msa-localstack` | `localstack/localstack:3.8` | 4566 | S3 버킷 `weave-dev-files`, SQS 큐 `weave-dev-*` |
