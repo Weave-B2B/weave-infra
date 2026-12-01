@@ -118,7 +118,7 @@ docker compose -f compose.local.yaml down -v    # DB 데이터(볼륨)까지 삭
 ### 설정 파일
 
 ```bash
-cp .env.msa.example .env.msa
+[ -f .env.msa ] || cp .env.msa.example .env.msa   # 이미 있으면 덮어쓰지 않음
 ```
 - 항상 `--env-file .env.msa`로 실행한다. 주지 않으면 compose가 모놀리스용 `.env`를 읽는다.
 - 호스트 포트는 모놀리스 로컬 환경과 같은 번호다(입구 8080, Postgres 5432, LocalStack 4566, AI 8000). **모놀리스 환경과 동시에 띄우지 않는다.** `start`가 포트를 먼저 확인하고, 이미 쓰는 프로그램이 있으면 알려 주고 멈춘다. 동시에 띄워야 하면 `.env.msa`에서 포트를 바꾼다.

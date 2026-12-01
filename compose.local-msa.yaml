@@ -1,7 +1,7 @@
 # 로컬 MSA 통합 실행 환경
 #
 # 실행 (MSA 전용 설정 파일 사용, 모놀리스용 .env는 읽지 않음):
-#   cp .env.msa.example .env.msa
+#   [ -f .env.msa ] || cp .env.msa.example .env.msa   (이미 있으면 덮어쓰지 않음, scripts/msa-local.sh start도 자동으로 만든다)
 #   docker compose --env-file .env.msa -f compose.local-msa.yaml up -d --build
 # AI 없이 서비스·큐만 확인할 때는 서비스 이름을 지정한다(postgres·localstack은 함께 뜬다):
 #   docker compose --env-file .env.msa -f compose.local-msa.yaml up -d --build identity-service project-service change-service billing-service
