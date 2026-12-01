@@ -1,0 +1,169 @@
+#!/usr/bin/env bash
+# 로컬 MSA 실행 도우미 (compose.local-msa.yaml)
+#
+#   ./scripts/msa-local.sh start      전체 띄우기(서비스 4개·AI·gateway·DB·LocalStack)와 기동 확인, 접속 안내
+#   ./scripts/msa-local.sh frontend   프론트 개발 서버를 gateway에 붙여 실행(../weave-frontend, 이 창에서 계속 실행)
+#   ./scripts/msa-local.sh code       회원가입 인증번호·비밀번호 재설정 링크 보기(로컬은 메일 대신 identity 로그에 찍힘)
+#   ./scripts/msa-local.sh check      gateway를 통해 서비스 4개에 닿는지 확인
+#   ./scripts/msa-local.sh status     컨테이너 상태와 큐에 쌓인 메시지 수
+#   ./scripts/msa-local.sh logs [서비스]  로그 보기 (예: logs change-service)
+#   ./scripts/msa-local.sh stop       끄기(데이터 유지)
+#   ./scripts/msa-local.sh reset      끄고 데이터까지 삭제
+#
+# 설정은 .env.msa (없으면 .env.msa.example을 복사해 만든다). 모놀리스용 .env는 읽지 않는다.
+set -euo pipefail
+
+root="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
+cd "$root"
+env_file=.env.msa
+compose_file=compose.local-msa.yaml
+services="identity project change billing"
+
+ensure_env() {
+  if [[ ! -f "$env_file" ]]; then
+    cp .env.msa.example "$env_file"
+    echo "설정 파일이 없어 .env.msa.example을 복사해 .env.msa를 만들었습니다."
+  fi
+  set -a; . "./$env_file"; set +a
+  GATEWAY_PORT="${GATEWAY_PORT:-8080}"
+}
+
+dc() { docker compose --env-file "$env_file" -f "$compose_file" "$@"; }
+
+need_repo() {
+  if [[ ! -d "../$1" ]]; then
+    echo "../$1 이 없습니다. weave-infra와 같은 상위 폴더에 clone하세요." >&2
+    exit 1
+  fi
+}
+
+check_ports() {
+  # 모놀리스 로컬 환경과 같은 포트를 쓰므로, 다른 프로그램이 이미 쓰고 있으면 무엇인지 알려 주고 멈춘다(이 스택 자신은 통과)
+  local p name owner busy=0
+  for name in GATEWAY_PORT POSTGRES_PORT LOCALSTACK_PORT AI_AGENT_PORT IDENTITY_PORT PROJECT_PORT BILLING_PORT CHANGE_PORT; do
+    p="${!name:-}"; [[ -z "$p" ]] && continue
+    owner="$(docker ps --filter "publish=${p}" --format '{{.Names}}' 2>/dev/null | head -1 || true)"
+    if [[ -n "$owner" ]]; then
+      if [[ "$owner" == weave-msa-* ]]; then continue; fi
+      echo "  포트 ${p}(${name}): 다른 컨테이너 ${owner}가 쓰는 중"; busy=1; continue
+    fi
+    owner="$(lsof -nP -iTCP:"${p}" -sTCP:LISTEN 2>/dev/null | awk 'NR>1{print $1}' | sort -u | tr '\n' ' ' || true)"
+    if [[ -n "$owner" ]]; then echo "  포트 ${p}(${name}): ${owner}가 쓰는 중"; busy=1; fi
+  done
+  if [[ "$busy" -eq 1 ]]; then
+    echo "위 프로그램을 끄고 다시 실행하세요. 모놀리스 환경이면: docker compose -f compose.local.yaml down" >&2
+    echo "동시에 띄워야 하면 .env.msa에서 해당 포트를 바꾸세요." >&2
+    exit 1
+  fi
+}
+
+wait_services() {
+  local deadline=$((SECONDS + 600)) s ready
+  printf '서비스 기동 대기'
+  while :; do
+    ready=0
+    for s in $services; do
+      if docker logs "weave-msa-${s}" 2>&1 | grep -q "APPLICATION FAILED TO START"; then
+        echo; echo "${s}-service 기동 실패. 로그:" >&2
+        docker logs "weave-msa-${s}" 2>&1 | tail -30 >&2
+        exit 1
+      fi
+      if docker logs "weave-msa-${s}" 2>&1 | grep -q "Started "; then ready=$((ready + 1)); fi
+    done
+    if [[ "$ready" -eq 4 ]]; then echo " 완료"; break; fi
+    if (( SECONDS > deadline )); then echo; echo "10분 안에 서비스 4개가 뜨지 않았습니다. ./scripts/msa-local.sh status 와 logs 로 확인하세요." >&2; exit 1; fi
+    printf '.'; sleep 3
+  done
+}
+
+check_routes() {
+  # 로그인 없이 부르면 각 서비스가 401을 준다 → gateway가 그 서비스까지 전달했다는 뜻
+  local base="http://localhost:${GATEWAY_PORT}" fails=0 line name path got
+  for line in "identity:/api/v1/users/me" "project:/api/v1/projects" "change:/api/v1/change-requests" "billing:/api/v1/billing/projects/00000000-0000-0000-0000-000000000000/settlement-plan"; do
+    name="${line%%:*}"; path="${line#*:}"
+    got="$(curl -s -o /dev/null -w '%{http_code}' "${base}${path}" || true)"
+    if [[ "$got" == 401 ]]; then
+      echo "  [통과] ${name}: ${path} → 401(로그인 필요, ${name}-service까지 도달)"
+    else
+      echo "  [실패] ${name}: ${path} → ${got} (기대 401)"; fails=$((fails + 1))
+    fi
+  done
+  got="$(curl -s -o /dev/null -w '%{http_code}' "${base}/api/v1/없는경로" || true)"
+  echo "  [참고] 규칙에 없는 경로 → ${got}(gateway가 거부)"
+  return "$fails"
+}
+
+cmd="${1:-help}"
+case "$cmd" in
+  start|up)
+    need_repo weave-msa; need_repo weave-ai-agent
+    ensure_env
+    echo "포트 확인..."
+    check_ports
+    echo "이미지 빌드와 기동 중입니다(처음에는 몇 분 걸립니다)..."
+    dc up -d --build
+    wait_services
+    echo "gateway 경로 확인:"
+    if ! check_routes; then echo "경로 확인 실패. ./scripts/msa-local.sh logs backend-gateway 로 확인하세요." >&2; exit 1; fi
+    cat <<EOF
+
+준비 완료.
+  입구(gateway)  : http://localhost:${GATEWAY_PORT}   (프론트·API 호출은 여기로)
+  프론트 실행    : ./scripts/msa-local.sh frontend   → 브라우저 http://localhost:5173
+  회원가입 인증번호: ./scripts/msa-local.sh code       (로컬은 메일 대신 로그에 찍힘)
+  상태·큐        : ./scripts/msa-local.sh status
+  끄기           : ./scripts/msa-local.sh stop  (데이터까지 지우려면 reset)
+EOF
+    ;;
+  frontend)
+    need_repo weave-frontend
+    ensure_env
+    cd ../weave-frontend
+    if [[ ! -d node_modules ]]; then echo "프론트 의존성 설치(npm install)..."; npm install; fi
+    # 구글 로그인: 백엔드(identity)와 프론트가 같은 클라이언트 ID를 써야 한다.
+    # .env.msa의 GOOGLE_CLIENT_ID를 프론트에도 넘긴다(프론트 .env.local에 따로 넣지 않아도 됨, 넣었으면 .env.msa 값이 우선)
+    google_id="${GOOGLE_CLIENT_ID:-}"
+    if [[ -n "$google_id" && "$google_id" != local ]]; then
+      export VITE_GOOGLE_CLIENT_ID="$google_id"
+      echo "구글 로그인: .env.msa의 GOOGLE_CLIENT_ID를 프론트에 전달합니다."
+    else
+      echo "구글 로그인: .env.msa에 GOOGLE_CLIENT_ID가 없어 이메일 가입·로그인만 됩니다."
+    fi
+    echo "프론트 개발 서버를 gateway(http://localhost:${GATEWAY_PORT})에 붙여 실행합니다. 끄려면 Ctrl+C"
+    WEAVE_BACKEND_URL="http://localhost:${GATEWAY_PORT}" npm run dev
+    ;;
+  code)
+    ensure_env
+    out="$(docker logs weave-msa-identity 2>&1 | grep "메일 미설정" | tail -5 || true)"
+    if [[ -z "$out" ]]; then echo "아직 보낸 인증 메일이 없습니다. 화면에서 인증번호 받기를 먼저 누르세요."; exit 0; fi
+    echo "최근 인증 메일(최대 5건, 맨 아래가 최신):"
+    printf '%s\n' "$out" | sed -E 's/.*\[메일 미설정 - 로컬 로그 출력\] //'
+    ;;
+  check)
+    ensure_env
+    echo "gateway 경로 확인:"; check_routes
+    ;;
+  status)
+    ensure_env
+    dc ps
+    echo; echo "큐에 쌓인 메시지 수(요청·결과·DLQ):"
+    docker exec weave-msa-localstack sh -c 'for q in $(awslocal sqs list-queues --query "QueueUrls[]" --output text); do echo "  ${q##*/}: $(awslocal sqs get-queue-attributes --queue-url $q --attribute-names ApproximateNumberOfMessages --query Attributes.ApproximateNumberOfMessages --output text)"; done' 2>/dev/null \
+      || echo "  (LocalStack이 떠 있지 않습니다)"
+    ;;
+  logs)
+    ensure_env
+    shift || true
+    dc logs -f --tail 200 "$@"
+    ;;
+  stop|down)
+    ensure_env
+    dc down
+    ;;
+  reset)
+    ensure_env
+    dc down -v
+    ;;
+  *)
+    sed -n '2,13p' "$0" | sed 's/^# \{0,1\}//'
+    ;;
+esac

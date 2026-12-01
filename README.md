@@ -81,7 +81,21 @@ docker compose -f compose.local.yaml down -v    # DB 데이터(볼륨)까지 삭
 
 ## MSA 로컬 실행 (`compose.local-msa.yaml`)
 
-모놀리스 대신 MSA(`weave-msa`)의 서비스 4개와 AI 서버를 함께 띄운다. 서비스 간 HTTP 통신, SQS 요청·결과 큐, AI 처리까지 로컬에서 확인할 때 쓴다.
+모놀리스 대신 MSA(`weave-msa`)의 서비스 4개와 AI 서버를 함께 띄운다. 프론트를 붙여 화면에서 직접 눌러 보거나, 서비스 간 HTTP 통신, SQS 요청·결과 큐, AI 처리까지 로컬에서 확인할 때 쓴다.
+
+### 가장 쉬운 방법: `scripts/msa-local.sh`
+
+```bash
+./scripts/msa-local.sh start      # 전체 띄우기 + 기동·경로 확인 + 접속 안내 (.env.msa가 없으면 만들어 줌)
+./scripts/msa-local.sh frontend   # 다른 창에서: 프론트를 gateway에 붙여 실행 → 브라우저 http://localhost:5173
+./scripts/msa-local.sh code       # 회원가입 인증번호 보기 (로컬은 메일 대신 identity 로그에 찍힘)
+./scripts/msa-local.sh status     # 컨테이너 상태와 큐에 쌓인 메시지 수
+./scripts/msa-local.sh logs change-service   # 서비스 로그
+./scripts/msa-local.sh check      # gateway를 통해 서비스 4개에 닿는지 확인
+./scripts/msa-local.sh stop       # 끄기 (데이터 유지). reset은 데이터까지 삭제
+```
+
+화면에서 확인하는 순서: `start` → `frontend` → 브라우저에서 이메일로 회원가입(인증번호는 `code`) → 로그인 → 회사·프로젝트 만들기 → 변경 요청 등. 구글 로그인은 클라이언트 ID를 따로 넣지 않으면 안 되니 이메일 가입을 쓴다. 프론트는 `../weave-frontend`에 있어야 하고, 처음이면 `npm install`을 자동으로 한다.
 
 ### 구성
 
@@ -91,14 +105,15 @@ docker compose -f compose.local.yaml down -v    # DB 데이터(볼륨)까지 삭
 | `project-service` | `weave-msa-project` | `../weave-msa/project-service/Dockerfile` | 8083 | 프로젝트·문서·기준선·단가표 |
 | `change-service` | `weave-msa-change` | `../weave-msa/change-service/Dockerfile` | 8085 | 변경 요청·견적·합의·AI 분석 요청 |
 | `billing-service` | `weave-msa-billing` | `../weave-msa/billing-service/Dockerfile` | 8082 | 실행·검수·청구·정산 |
-| `ai-agent` / `ai-worker` | `weave-msa-ai-agent` / `weave-msa-ai-worker` | `../weave-ai-agent/Dockerfile` | 8010 / - | AI API 서버 / 큐 처리 워커 |
-| `backend-gateway` | `weave-msa-backend-gateway` | `nginx:1.27-alpine` | - | AI → 백엔드 내부 API를 경로로 project·change에 나눠 보냄 |
-| `postgres` | `weave-msa-postgres` | `pgvector/pgvector:pg16` | 5442 | DB 하나에 서비스별 스키마(`identity`·`project`·`change`·`billing`), AI 색인 벡터 |
-| `localstack` | `weave-msa-localstack` | `localstack/localstack:3.8` | 4576 | S3 버킷 `weave-dev-files`, SQS 큐 `weave-dev-*` |
+| `ai-agent` / `ai-worker` | `weave-msa-ai-agent` / `weave-msa-ai-worker` | `../weave-ai-agent/Dockerfile` | 8000 / - | AI API 서버 / 큐 처리 워커 |
+| `backend-gateway` | `weave-msa-backend-gateway` | `nginx:1.27-alpine` | 8080 | 로컬 입구(운영 Ingress 역할): 사용자 API `/api/v1`을 서비스 4개에, AI 전용 `/internal`을 project·change에 경로로 나눠 보냄 |
+| `postgres` | `weave-msa-postgres` | `pgvector/pgvector:pg16` | 5432 | DB 하나에 서비스별 스키마(`identity`·`project`·`change`·`billing`), AI 색인 벡터 |
+| `localstack` | `weave-msa-localstack` | `localstack/localstack:3.8` | 4566 | S3 버킷 `weave-dev-files`, SQS 큐 `weave-dev-*` |
 
 - `weave-msa`와 `weave-ai-agent`도 `weave-infra`와 같은 상위 폴더에 clone되어 있어야 한다.
 - 각 서비스는 시작할 때 자기 스키마를 만든다(Flyway). `postgres`는 최초 기동 때 `vector` 확장을 만든다.
-- AI 서버는 백엔드 주소를 하나만 받는다. AI가 부르는 내부 API는 project와 change에 나뉘어 있어서 `backend-gateway`(`init/backend-gateway/default.conf`)가 경로로 나눠 보낸다. 임시 방편이며, AI가 서비스별 주소를 받게 바뀌면 지운다.
+- 프론트와 API 호출은 `backend-gateway`(`http://localhost:8080`) 하나로 한다. 프론트의 기본 백엔드 주소와 같아 프론트를 그대로 붙일 수 있다. 경로 규칙(`init/backend-gateway/default.conf`)은 **운영 k8s Ingress 규칙과 같게 유지**한다. 같은 `/api/v1/projects` 아래를 여러 서비스가 나눠 가져서 더 구체적인 규칙이 먼저다(`/projects/{id}/change-requests/{id}/margin-preview`→project, `/projects/{id}/members`→identity, `/projects/{id}/change-requests`·`evidences`·`request-items`→change, 나머지 `/projects`→project).
+- AI 서버는 백엔드 주소를 하나만 받는다. AI가 부르는 내부 API는 project와 change에 나뉘어 있어서 gateway가 `/internal` 경로도 나눠 보낸다. 이 부분은 임시 방편이며, AI가 서비스별 주소를 받게 바뀌면 지운다. 운영의 외부용 Ingress에는 `/internal`을 올리지 않는다.
 
 ### 설정 파일
 
@@ -106,10 +121,10 @@ docker compose -f compose.local.yaml down -v    # DB 데이터(볼륨)까지 삭
 cp .env.msa.example .env.msa
 ```
 - 항상 `--env-file .env.msa`로 실행한다. 주지 않으면 compose가 모놀리스용 `.env`를 읽는다.
-- 기본 포트는 모놀리스 스택(5432·5433·4566·8000·8080)과 겹치지 않아 둘을 동시에 띄울 수 있다.
+- 호스트 포트는 모놀리스 로컬 환경과 같은 번호다(입구 8080, Postgres 5432, LocalStack 4566, AI 8000). **모놀리스 환경과 동시에 띄우지 않는다.** `start`가 포트를 먼저 확인하고, 이미 쓰는 프로그램이 있으면 알려 주고 멈춘다. 동시에 띄워야 하면 `.env.msa`에서 포트를 바꾼다.
 - `AGENT_MODE=fixture`: LLM 키 없이 저장된 예시 응답으로 동작한다. `EMBED_PROVIDER=fake`: 키 없이 문서 색인까지 확인하는 테스트용 임베딩이다(`none`이면 색인이 FAILED로 끝난다).
 
-### 실행·확인·중지
+### 직접 명령으로 실행·확인·중지 (스크립트를 쓰지 않을 때)
 
 ```bash
 # 전체 (AI 포함)
