@@ -1,0 +1,228 @@
+# 로컬 MSA 통합 실행 환경
+#
+# 실행 (MSA 전용 설정 파일 사용, 모놀리스용 .env는 읽지 않음):
+#   [ -f .env.msa ] || cp .env.msa.example .env.msa   (이미 있으면 덮어쓰지 않음, scripts/msa-local.sh start도 자동으로 만든다)
+#   docker compose --env-file .env.msa -f compose.local-msa.yaml up -d --build
+# AI 없이 서비스·큐만 확인할 때는 서비스 이름을 지정한다(postgres·localstack은 함께 뜬다):
+#   docker compose --env-file .env.msa -f compose.local-msa.yaml up -d --build identity-service project-service change-service billing-service
+#
+# 기본 AI는 fixture 모드라서 LLM 키 없이도 기동한다.
+# 실제 LLM을 사용할 때는 AGENT_MODE=llm과 LLM_* 변수를 별도로 주입한다.
+name: weave-local-msa
+
+x-msa-common: &msa-common
+  build:
+    context: ../weave-msa
+  environment: &msa-environment
+    SPRING_PROFILES_ACTIVE: local
+    DB_URL: jdbc:postgresql://postgres:5432/${POSTGRES_DB:-weave}
+    # DB 계정은 서비스마다 따로(아래 각 서비스). 계정·권한 정의는 weave-msa/docker/postgres에 있다
+    APP_JWT_SECRET_BASE64: ${APP_JWT_SECRET_BASE64:-bG9jYWwtd2VhdmUtbXNhLWp3dC1zZWNyZXQta2V5LTEyMzQ1Njc4OTA=}
+    INTERNAL_SERVICE_TOKEN: ${INTERNAL_SERVICE_TOKEN:-local-msa-internal-token}
+    GOOGLE_CLIENT_ID: ${GOOGLE_CLIENT_ID:-local}
+    IDENTITY_SERVICE_BASE_URL: http://identity-service:8084
+    PROJECT_SERVICE_BASE_URL: http://project-service:8083
+    BILLING_SERVICE_BASE_URL: http://billing-service:8082
+    CHANGE_SERVICE_BASE_URL: http://change-service:8085
+    APP_JWT_JWK_SET_URI: http://identity-service:8084/.well-known/jwks.json
+    S3_ENDPOINT: http://localstack:4566
+    S3_PUBLIC_ENDPOINT: http://localhost:${LOCALSTACK_PORT:-4566}
+    SQS_ENABLED: "true"
+    SQS_ENDPOINT: http://localstack:4566
+    AWS_REGION: ap-northeast-2
+    AWS_ACCESS_KEY_ID: test
+    AWS_SECRET_ACCESS_KEY: test
+    SQS_INDEX_REQUEST_URL: http://localstack:4566/000000000000/weave-dev-index-request
+    SQS_INDEX_RESULT_URL: http://localstack:4566/000000000000/weave-dev-index-result
+    SQS_ANALYSIS_REQUEST_URL: http://localstack:4566/000000000000/weave-dev-analysis-request
+    SQS_ANALYSIS_RESULT_URL: http://localstack:4566/000000000000/weave-dev-analysis-result
+    AI_SERVER_BASE_URL: http://ai-agent:8000
+  depends_on:
+    postgres:
+      condition: service_healthy
+    localstack:
+      condition: service_healthy
+
+services:
+  identity-service:
+    <<: *msa-common
+    image: weave-identity:local
+    container_name: weave-msa-identity
+    build:
+      context: ../weave-msa
+      dockerfile: identity-service/Dockerfile
+    environment:
+      <<: *msa-environment
+      SERVER_PORT: 8084
+      DB_USERNAME: identity_app
+      DB_PASSWORD: ${IDENTITY_APP_PASSWORD:-identity_app}
+      PROJECT_SERVICE_BASE_URL: http://project-service:8083
+    ports:
+      - "${IDENTITY_PORT:-8084}:8084"
+
+  project-service:
+    <<: *msa-common
+    image: weave-project:local
+    container_name: weave-msa-project
+    build:
+      context: ../weave-msa
+      dockerfile: project-service/Dockerfile
+    environment:
+      <<: *msa-environment
+      SERVER_PORT: 8083
+      DB_USERNAME: project_app
+      DB_PASSWORD: ${PROJECT_APP_PASSWORD:-project_app}
+    ports:
+      - "${PROJECT_PORT:-8083}:8083"
+
+  billing-service:
+    <<: *msa-common
+    image: weave-billing:local
+    container_name: weave-msa-billing
+    build:
+      context: ../weave-msa
+      dockerfile: billing-service/Dockerfile
+    environment:
+      <<: *msa-environment
+      SERVER_PORT: 8082
+      DB_USERNAME: billing_app
+      DB_PASSWORD: ${BILLING_APP_PASSWORD:-billing_app}
+    ports:
+      - "${BILLING_PORT:-8082}:8082"
+
+  change-service:
+    <<: *msa-common
+    image: weave-change:local
+    container_name: weave-msa-change
+    build:
+      context: ../weave-msa
+      dockerfile: change-service/Dockerfile
+    environment:
+      <<: *msa-environment
+      SERVER_PORT: 8085
+      DB_USERNAME: change_app
+      DB_PASSWORD: ${CHANGE_APP_PASSWORD:-change_app}
+    ports:
+      - "${CHANGE_PORT:-8085}:8085"
+
+  ai-agent:
+    image: weave-ai-agent:local
+    container_name: weave-msa-ai-agent
+    build:
+      context: ../weave-ai-agent
+      dockerfile: Dockerfile
+    environment: &ai-environment
+      AGENT_MODE: ${AGENT_MODE:-fixture}
+      RESULT_TRANSPORT: sqs
+      SQS_ENDPOINT: http://localstack:4566
+      SQS_REGION: ap-northeast-2
+      SQS_INDEX_REQUEST_URL: http://localstack:4566/000000000000/weave-dev-index-request
+      SQS_INDEX_RESULT_URL: http://localstack:4566/000000000000/weave-dev-index-result
+      SQS_ANALYSIS_REQUEST_URL: http://localstack:4566/000000000000/weave-dev-analysis-request
+      SQS_ANALYSIS_RESULT_URL: http://localstack:4566/000000000000/weave-dev-analysis-result
+      AWS_ACCESS_KEY_ID: test
+      AWS_SECRET_ACCESS_KEY: test
+      AWS_DEFAULT_REGION: ap-northeast-2
+      # AI가 부르는 내부 API는 project·change에 나뉘어 있어 backend-gateway(nginx)가 경로로 나눠 보낸다
+      # 임시: AI가 서비스별 주소를 받게 바뀌면 backend-gateway를 지우고 project·change 주소를 직접 준다(init/backend-gateway/default.conf 참고)
+      BACKEND_BASE_URL: http://backend-gateway:8080
+      BACKEND_INTERNAL_TOKEN: ${INTERNAL_SERVICE_TOKEN:-local-msa-internal-token}
+      S3_ENDPOINT: http://localstack:4566
+      S3_SOURCE_BUCKET: weave-dev-files
+      S3_RESULT_BUCKET: weave-dev-files
+      S3_ACCESS_KEY_ID: test
+      S3_SECRET_ACCESS_KEY: test
+      # 문서 색인 임베딩: none이면 색인이 FAILED로 끝난다. 키 없이 확인할 때는 fake
+      EMBED_PROVIDER: ${EMBED_PROVIDER:-none}
+      VECTOR_STORE: pgvector
+      # AI 문서 색인 벡터는 관리 계정으로 public에 저장한다(서비스 스키마와 별개)
+      VECTOR_DB_URL: postgresql://${POSTGRES_USER:-weave}:${POSTGRES_PASSWORD:-weave}@postgres:5432/${POSTGRES_DB:-weave}
+    ports:
+      - "${AI_AGENT_PORT:-8000}:8000"
+    depends_on:
+      localstack:
+        condition: service_healthy
+      backend-gateway:
+        condition: service_started
+
+  # 로컬 입구(운영 Ingress 역할): 사용자 API /api/v1과 AI 전용 /internal을 경로로 서비스에 나눠 보낸다 (init/backend-gateway/default.conf)
+  # 프론트는 WEAVE_BACKEND_URL=http://localhost:${GATEWAY_PORT}로 붙는다
+  backend-gateway:
+    image: nginx:1.27-alpine
+    container_name: weave-msa-backend-gateway
+    volumes:
+      - ./init/backend-gateway/default.conf:/etc/nginx/conf.d/default.conf:ro
+    ports:
+      - "${GATEWAY_PORT:-8080}:8080"
+    depends_on:
+      identity-service:
+        condition: service_started
+      project-service:
+        condition: service_started
+      change-service:
+        condition: service_started
+      billing-service:
+        condition: service_started
+
+  ai-worker:
+    image: weave-ai-agent:local
+    container_name: weave-msa-ai-worker
+    command: ["python", "-m", "app.worker"]
+    environment:
+      <<: *ai-environment
+    depends_on:
+      localstack:
+        condition: service_healthy
+      ai-agent:
+        condition: service_started
+
+  postgres:
+    image: pgvector/pgvector:pg16
+    container_name: weave-msa-postgres
+    environment:
+      POSTGRES_DB: ${POSTGRES_DB:-weave}
+      POSTGRES_USER: ${POSTGRES_USER:-weave}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-weave}
+      # 서비스 계정·이전 전용 계정 비밀번호(초기화 스크립트가 계정을 만들 때 씀, 로컬 기본값은 계정 이름과 같음)
+      IDENTITY_APP_PASSWORD: ${IDENTITY_APP_PASSWORD:-identity_app}
+      PROJECT_APP_PASSWORD: ${PROJECT_APP_PASSWORD:-project_app}
+      CHANGE_APP_PASSWORD: ${CHANGE_APP_PASSWORD:-change_app}
+      BILLING_APP_PASSWORD: ${BILLING_APP_PASSWORD:-billing_app}
+      WEAVE_CUTOVER_PASSWORD: ${WEAVE_CUTOVER_PASSWORD:-weave_cutover}
+    ports:
+      - "${POSTGRES_PORT:-5432}:5432"
+    volumes:
+      - weave-msa-pgdata:/var/lib/postgresql/data
+      # 최초 기동 때(데이터가 빈 볼륨) 실행: 서비스별 계정·권한(weave-msa #36에서 정의, 같은 파일을 그대로 씀) → vector 확장
+      - ../weave-msa/docker/postgres/init-accounts.sh:/docker-entrypoint-initdb.d/00-init-accounts.sh:ro
+      - ../weave-msa/docker/postgres/01-create-roles.sql:/docker-entrypoint-initdb.d/01-create-roles.sql.in:ro
+      - ../weave-msa/docker/postgres/02-grant-weave.sql:/docker-entrypoint-initdb.d/02-grant-weave.sql.in:ro
+      - ./init/vector-db/01-extension.sql:/docker-entrypoint-initdb.d/10-vector-extension.sql:ro
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U $${POSTGRES_USER} -d $${POSTGRES_DB}"]
+      interval: 5s
+      timeout: 3s
+      retries: 20
+
+  localstack:
+    image: localstack/localstack:3.8
+    container_name: weave-msa-localstack
+    environment:
+      SERVICES: s3,sqs
+      AWS_DEFAULT_REGION: ap-northeast-2
+      DISABLE_CORS_CHECKS: "1"
+      EXTRA_CORS_ALLOWED_ORIGINS: "*"
+    ports:
+      - "${LOCALSTACK_PORT:-4566}:4566"
+    volumes:
+      - weave-msa-localstack-data:/var/lib/localstack
+      - ./init/localstack:/etc/localstack/init/ready.d:ro
+    healthcheck:
+      test: ["CMD-SHELL", "awslocal s3api head-bucket --bucket weave-dev-files && awslocal sqs get-queue-url --queue-name weave-dev-analysis-result"]
+      interval: 5s
+      timeout: 5s
+      retries: 30
+
+volumes:
+  weave-msa-pgdata:
+  weave-msa-localstack-data:
