@@ -16,8 +16,7 @@ x-msa-common: &msa-common
   environment: &msa-environment
     SPRING_PROFILES_ACTIVE: local
     DB_URL: jdbc:postgresql://postgres:5432/${POSTGRES_DB:-weave}
-    DB_USERNAME: ${POSTGRES_USER:-weave}
-    DB_PASSWORD: ${POSTGRES_PASSWORD:-weave}
+    # DB 계정은 서비스마다 따로(아래 각 서비스). 계정·권한 정의는 weave-msa/docker/postgres에 있다
     APP_JWT_SECRET_BASE64: ${APP_JWT_SECRET_BASE64:-bG9jYWwtd2VhdmUtbXNhLWp3dC1zZWNyZXQta2V5LTEyMzQ1Njc4OTA=}
     INTERNAL_SERVICE_TOKEN: ${INTERNAL_SERVICE_TOKEN:-local-msa-internal-token}
     GOOGLE_CLIENT_ID: ${GOOGLE_CLIENT_ID:-local}
@@ -55,6 +54,8 @@ services:
     environment:
       <<: *msa-environment
       SERVER_PORT: 8084
+      DB_USERNAME: identity_app
+      DB_PASSWORD: ${IDENTITY_APP_PASSWORD:-identity_app}
       PROJECT_SERVICE_BASE_URL: http://project-service:8083
     ports:
       - "${IDENTITY_PORT:-8084}:8084"
@@ -69,6 +70,8 @@ services:
     environment:
       <<: *msa-environment
       SERVER_PORT: 8083
+      DB_USERNAME: project_app
+      DB_PASSWORD: ${PROJECT_APP_PASSWORD:-project_app}
     ports:
       - "${PROJECT_PORT:-8083}:8083"
 
@@ -82,6 +85,8 @@ services:
     environment:
       <<: *msa-environment
       SERVER_PORT: 8082
+      DB_USERNAME: billing_app
+      DB_PASSWORD: ${BILLING_APP_PASSWORD:-billing_app}
     ports:
       - "${BILLING_PORT:-8082}:8082"
 
@@ -95,6 +100,8 @@ services:
     environment:
       <<: *msa-environment
       SERVER_PORT: 8085
+      DB_USERNAME: change_app
+      DB_PASSWORD: ${CHANGE_APP_PASSWORD:-change_app}
     ports:
       - "${CHANGE_PORT:-8085}:8085"
 
@@ -128,6 +135,7 @@ services:
       # 문서 색인 임베딩: none이면 색인이 FAILED로 끝난다. 키 없이 확인할 때는 fake
       EMBED_PROVIDER: ${EMBED_PROVIDER:-none}
       VECTOR_STORE: pgvector
+      # AI 문서 색인 벡터는 관리 계정으로 public에 저장한다(서비스 스키마와 별개)
       VECTOR_DB_URL: postgresql://${POSTGRES_USER:-weave}:${POSTGRES_PASSWORD:-weave}@postgres:5432/${POSTGRES_DB:-weave}
     ports:
       - "${AI_AGENT_PORT:-8000}:8000"
@@ -175,12 +183,21 @@ services:
       POSTGRES_DB: ${POSTGRES_DB:-weave}
       POSTGRES_USER: ${POSTGRES_USER:-weave}
       POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-weave}
+      # 서비스 계정·이전 전용 계정 비밀번호(초기화 스크립트가 계정을 만들 때 씀, 로컬 기본값은 계정 이름과 같음)
+      IDENTITY_APP_PASSWORD: ${IDENTITY_APP_PASSWORD:-identity_app}
+      PROJECT_APP_PASSWORD: ${PROJECT_APP_PASSWORD:-project_app}
+      CHANGE_APP_PASSWORD: ${CHANGE_APP_PASSWORD:-change_app}
+      BILLING_APP_PASSWORD: ${BILLING_APP_PASSWORD:-billing_app}
+      WEAVE_CUTOVER_PASSWORD: ${WEAVE_CUTOVER_PASSWORD:-weave_cutover}
     ports:
       - "${POSTGRES_PORT:-5432}:5432"
     volumes:
       - weave-msa-pgdata:/var/lib/postgresql/data
-      # 최초 기동 때 vector 확장 생성(AI 색인 결과 저장)
-      - ./init/vector-db:/docker-entrypoint-initdb.d:ro
+      # 최초 기동 때(데이터가 빈 볼륨) 실행: 서비스별 계정·권한(weave-msa #36에서 정의, 같은 파일을 그대로 씀) → vector 확장
+      - ../weave-msa/docker/postgres/init-accounts.sh:/docker-entrypoint-initdb.d/00-init-accounts.sh:ro
+      - ../weave-msa/docker/postgres/01-create-roles.sql:/docker-entrypoint-initdb.d/01-create-roles.sql.in:ro
+      - ../weave-msa/docker/postgres/02-grant-weave.sql:/docker-entrypoint-initdb.d/02-grant-weave.sql.in:ro
+      - ./init/vector-db/01-extension.sql:/docker-entrypoint-initdb.d/10-vector-extension.sql:ro
     healthcheck:
       test: ["CMD-SHELL", "pg_isready -U $${POSTGRES_USER} -d $${POSTGRES_DB}"]
       interval: 5s

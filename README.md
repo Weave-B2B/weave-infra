@@ -191,6 +191,7 @@ docker exec weave-localstack awslocal sqs get-queue-attributes \
 ./scripts/msa-local.sh status     # 컨테이너 상태와 큐에 쌓인 메시지 수
 ./scripts/msa-local.sh logs change-service   # 서비스 로그
 ./scripts/msa-local.sh check      # gateway를 통해 서비스 4개에 닿는지 확인
+./scripts/msa-local.sh accounts   # 서비스별 DB 계정이 생기기 전에 만든 데이터에 계정·권한 적용(데이터 유지)
 ./scripts/msa-local.sh stop       # 끄기 (데이터 유지). reset은 데이터까지 삭제
 ```
 
@@ -207,13 +208,26 @@ docker exec weave-localstack awslocal sqs get-queue-attributes \
 | `ai-agent` | `weave-msa-ai-agent` | `../weave-ai-agent/Dockerfile` | 8000 | AI API 서버(서비스가 HTTP로 부름) |
 | `ai-worker` | `weave-msa-ai-worker` | `../weave-ai-agent/Dockerfile`(같은 이미지) | 없음(큐만 처리) | SQS 요청 큐에서 메시지를 꺼내 처리하는 워커. 밖에서 접속하지 않아 포트를 열지 않는다 |
 | `backend-gateway` | `weave-msa-backend-gateway` | `nginx:1.27-alpine` | 8080 | 로컬 입구(운영 Ingress 역할): 사용자 API `/api/v1`을 서비스 4개에, AI 전용 `/internal`을 project·change에 경로로 나눠 보냄 |
-| `postgres` | `weave-msa-postgres` | `pgvector/pgvector:pg16` | 5432 | DB 하나에 서비스별 스키마(`identity`·`project`·`change`·`billing`), AI 색인 벡터 |
+| `postgres` | `weave-msa-postgres` | `pgvector/pgvector:pg16` | 5432 | DB 하나에 서비스별 스키마(`identity`·`project`·`change`·`billing`)와 서비스별 계정, AI 색인 벡터 |
 | `localstack` | `weave-msa-localstack` | `localstack/localstack:3.8` | 4566 | S3 버킷 `weave-dev-files`, SQS 큐 `weave-dev-*` |
 
 - `weave-msa`와 `weave-ai-agent`도 `weave-infra`와 같은 상위 폴더에 clone되어 있어야 한다.
 - 각 서비스는 시작할 때 자기 스키마를 만든다(Flyway). `postgres`는 최초 기동 때 `vector` 확장을 만든다.
 - 프론트와 API 호출은 `backend-gateway`(`http://localhost:8080`) 하나로 한다. 프론트의 기본 백엔드 주소와 같아 프론트를 그대로 붙일 수 있다. 경로 규칙(`init/backend-gateway/default.conf`)은 **운영 k8s Ingress 규칙과 같게 유지**한다. 같은 `/api/v1/projects` 아래를 여러 서비스가 나눠 가져서 더 구체적인 규칙이 먼저다(`/projects/{id}/change-requests/{id}/margin-preview`→project, `/projects/{id}/members`→identity, `/projects/{id}/change-requests`·`evidences`·`request-items`→change, 나머지 `/projects`→project).
 - AI 서버는 백엔드 주소를 하나만 받는다. AI가 부르는 내부 API는 project와 change에 나뉘어 있어서 gateway가 `/internal` 경로도 나눠 보낸다. 이 부분은 임시 방편이며, AI가 서비스별 주소를 받게 바뀌면 지운다. 운영의 외부용 Ingress에는 `/internal`을 올리지 않는다.
+
+### DB 계정
+
+서비스마다 자기 계정으로 접속하고 **자기 스키마만** 쓸 수 있다. 다른 서비스 스키마나 원본(`public`)을 읽거나 쓰면 DB가 권한 오류를 낸다.
+
+| 계정 | 쓰는 곳 | 로컬 비밀번호 |
+|---|---|---|
+| `identity_app`·`project_app`·`change_app`·`billing_app` | 각 서비스 | 계정 이름과 같음(`.env.msa`에서 바꿀 수 있음) |
+| `weave_cutover` | 데이터 전환(원본 읽기·서비스 데이터 쓰기만) | `weave_cutover` |
+| `weave` | 관리 계정(초기화, 직접 들여다볼 때, AI 색인 벡터) | `weave` |
+
+- 계정·권한 정의는 **weave-msa에 있는 파일을 그대로 쓴다**(`../weave-msa/docker/postgres`). weave-msa를 서비스별 계정이 들어간 dev(#36 이후)로 받아 둬야 한다. 없으면 `start`가 알려 주고 멈춘다.
+- 계정은 DB 데이터가 빈 첫 기동 때 만들어진다. **계정 분리 전에 만든 데이터**면 `start`가 서비스를 띄우기 전에 멈추고 방법을 알려 준다: 데이터를 지워도 되면 `reset`, 남기려면 `accounts`(기존 테이블 소유자도 서비스 계정으로 옮긴다) 후 다시 `start`.
 
 ### 설정 파일
 

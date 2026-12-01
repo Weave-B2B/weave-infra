@@ -7,6 +7,7 @@
 #   ./scripts/msa-local.sh check      gateway를 통해 서비스 4개에 닿는지 확인
 #   ./scripts/msa-local.sh status     컨테이너 상태와 큐에 쌓인 메시지 수
 #   ./scripts/msa-local.sh logs [서비스]  로그 보기 (예: logs change-service)
+#   ./scripts/msa-local.sh accounts   서비스별 DB 계정·권한을 지금 데이터에 적용(계정 분리 전에 만든 데이터, 데이터 유지)
 #   ./scripts/msa-local.sh stop       끄기(데이터 유지)
 #   ./scripts/msa-local.sh reset      끄고 데이터까지 삭제
 #
@@ -33,6 +34,53 @@ dc() { docker compose --env-file "$env_file" -f "$compose_file" "$@"; }
 need_repo() {
   if [[ ! -d "../$1" ]]; then
     echo "../$1 이 없습니다. weave-infra와 같은 상위 폴더에 clone하세요." >&2
+    exit 1
+  fi
+}
+
+accounts_dir=../weave-msa/docker/postgres
+
+need_accounts_files() {
+  local f
+  for f in init-accounts.sh 01-create-roles.sql 02-grant-weave.sql; do
+    if [[ ! -f "${accounts_dir}/${f}" ]]; then
+      echo "${accounts_dir}/${f} 이 없습니다. weave-msa를 서비스별 DB 계정이 들어간 최신 dev로 받으세요(weave-msa #36)." >&2
+      exit 1
+    fi
+  done
+}
+
+apply_accounts() {
+  # 지금 데이터(볼륨)에 계정·권한을 적용한다. 여러 번 실행해도 안전하고, 기존 테이블 소유자도 서비스 계정으로 옮긴다
+  docker exec -i weave-msa-postgres psql -U "${POSTGRES_USER:-weave}" -d "${POSTGRES_DB:-weave}" -v ON_ERROR_STOP=1 -q \
+    -v identity_app_password="${IDENTITY_APP_PASSWORD:-identity_app}" \
+    -v project_app_password="${PROJECT_APP_PASSWORD:-project_app}" \
+    -v change_app_password="${CHANGE_APP_PASSWORD:-change_app}" \
+    -v billing_app_password="${BILLING_APP_PASSWORD:-billing_app}" \
+    -v weave_cutover_password="${WEAVE_CUTOVER_PASSWORD:-weave_cutover}" < "${accounts_dir}/01-create-roles.sql" >/dev/null
+  docker exec -i weave-msa-postgres psql -U "${POSTGRES_USER:-weave}" -d "${POSTGRES_DB:-weave}" -v ON_ERROR_STOP=1 -q \
+    < "${accounts_dir}/02-grant-weave.sql" >/dev/null 2>&1
+}
+
+wait_postgres() {
+  local i
+  for i in $(seq 1 60); do
+    if docker exec weave-msa-postgres pg_isready -U "${POSTGRES_USER:-weave}" -d "${POSTGRES_DB:-weave}" >/dev/null 2>&1; then return 0; fi
+    sleep 2
+  done
+  echo "Postgres가 뜨지 않았습니다. ./scripts/msa-local.sh logs postgres 로 확인하세요." >&2
+  exit 1
+}
+
+check_accounts() {
+  # 계정 분리 전에 만든 데이터면 서비스가 접속하지 못하므로, 서비스를 띄우기 전에 알려 주고 멈춘다
+  local n
+  n="$(docker exec weave-msa-postgres psql -U "${POSTGRES_USER:-weave}" -d "${POSTGRES_DB:-weave}" -tAc \
+    "select count(*) from pg_roles where rolname in ('identity_app','project_app','change_app','billing_app','weave_cutover')" 2>/dev/null || true)"
+  if [[ "$n" != 5 ]]; then
+    echo "지금 DB 데이터는 서비스별 계정이 생기기 전에 만들어졌습니다(계정 ${n:-0}/5개)." >&2
+    echo "  데이터를 지워도 되면:   ./scripts/msa-local.sh reset 후 다시 start" >&2
+    echo "  데이터를 남기려면:     ./scripts/msa-local.sh accounts 후 다시 start" >&2
     exit 1
   fi
 }
@@ -96,10 +144,14 @@ check_routes() {
 cmd="${1:-help}"
 case "$cmd" in
   start|up)
-    need_repo weave-msa; need_repo weave-ai-agent
+    need_repo weave-msa; need_repo weave-ai-agent; need_accounts_files
     ensure_env
     echo "포트 확인..."
     check_ports
+    echo "DB 기동과 계정 확인..."
+    dc up -d postgres >/dev/null 2>&1
+    wait_postgres
+    check_accounts
     echo "이미지 빌드와 기동 중입니다(처음에는 몇 분 걸립니다)..."
     dc up -d --build
     wait_services
@@ -139,6 +191,15 @@ EOF
     echo "최근 인증 메일(최대 5건, 맨 아래가 최신):"
     printf '%s\n' "$out" | sed -E 's/.*\[메일 미설정 - 로컬 로그 출력\] //'
     ;;
+  accounts)
+    need_accounts_files
+    ensure_env
+    dc up -d postgres >/dev/null 2>&1
+    wait_postgres
+    apply_accounts
+    check_accounts
+    echo "서비스별 DB 계정·권한을 적용했습니다(데이터 유지). 이어서 ./scripts/msa-local.sh start"
+    ;;
   check)
     ensure_env
     echo "gateway 경로 확인:"; check_routes
@@ -164,6 +225,6 @@ EOF
     dc down -v
     ;;
   *)
-    sed -n '2,13p' "$0" | sed 's/^# \{0,1\}//'
+    sed -n '2,14p' "$0" | sed 's/^# \{0,1\}//'
     ;;
 esac
