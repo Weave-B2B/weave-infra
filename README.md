@@ -79,6 +79,66 @@ docker compose -f compose.local.yaml down       # 컨테이너만 삭제, DB 데
 docker compose -f compose.local.yaml down -v    # DB 데이터(볼륨)까지 삭제
 ```
 
+## MSA 로컬 실행 (`compose.local-msa.yaml`)
+
+모놀리스 대신 MSA(`weave-msa`)의 서비스 4개와 AI 서버를 함께 띄운다. 서비스 간 HTTP 통신, SQS 요청·결과 큐, AI 처리까지 로컬에서 확인할 때 쓴다.
+
+### 구성
+
+| 서비스 | 컨테이너 | 빌드 | 호스트 포트(`.env.msa.example`) | 용도 |
+|---|---|---|---|---|
+| `identity-service` | `weave-msa-identity` | `../weave-msa/identity-service/Dockerfile` | 8084 | 인증·회사·회원·권한 |
+| `project-service` | `weave-msa-project` | `../weave-msa/project-service/Dockerfile` | 8083 | 프로젝트·문서·기준선·단가표 |
+| `change-service` | `weave-msa-change` | `../weave-msa/change-service/Dockerfile` | 8085 | 변경 요청·견적·합의·AI 분석 요청 |
+| `billing-service` | `weave-msa-billing` | `../weave-msa/billing-service/Dockerfile` | 8082 | 실행·검수·청구·정산 |
+| `ai-agent` / `ai-worker` | `weave-msa-ai-agent` / `weave-msa-ai-worker` | `../weave-ai-agent/Dockerfile` | 8010 / - | AI API 서버 / 큐 처리 워커 |
+| `backend-gateway` | `weave-msa-backend-gateway` | `nginx:1.27-alpine` | - | AI → 백엔드 내부 API를 경로로 project·change에 나눠 보냄 |
+| `postgres` | `weave-msa-postgres` | `pgvector/pgvector:pg16` | 5442 | DB 하나에 서비스별 스키마(`identity`·`project`·`change`·`billing`), AI 색인 벡터 |
+| `localstack` | `weave-msa-localstack` | `localstack/localstack:3.8` | 4576 | S3 버킷 `weave-dev-files`, SQS 큐 `weave-dev-*` |
+
+- `weave-msa`와 `weave-ai-agent`도 `weave-infra`와 같은 상위 폴더에 clone되어 있어야 한다.
+- 각 서비스는 시작할 때 자기 스키마를 만든다(Flyway). `postgres`는 최초 기동 때 `vector` 확장을 만든다.
+- AI 서버는 백엔드 주소를 하나만 받는다. AI가 부르는 내부 API는 project와 change에 나뉘어 있어서 `backend-gateway`(`init/backend-gateway/default.conf`)가 경로로 나눠 보낸다. 임시 방편이며, AI가 서비스별 주소를 받게 바뀌면 지운다.
+
+### 설정 파일
+
+```bash
+cp .env.msa.example .env.msa
+```
+- 항상 `--env-file .env.msa`로 실행한다. 주지 않으면 compose가 모놀리스용 `.env`를 읽는다.
+- 기본 포트는 모놀리스 스택(5432·5433·4566·8000·8080)과 겹치지 않아 둘을 동시에 띄울 수 있다.
+- `AGENT_MODE=fixture`: LLM 키 없이 저장된 예시 응답으로 동작한다. `EMBED_PROVIDER=fake`: 키 없이 문서 색인까지 확인하는 테스트용 임베딩이다(`none`이면 색인이 FAILED로 끝난다).
+
+### 실행·확인·중지
+
+```bash
+# 전체 (AI 포함)
+docker compose --env-file .env.msa -f compose.local-msa.yaml up -d --build
+
+# AI 없이 서비스·큐만 (요청 큐에 메시지가 남는지 볼 때. postgres·localstack은 함께 뜬다)
+docker compose --env-file .env.msa -f compose.local-msa.yaml up -d --build \
+  identity-service project-service change-service billing-service
+
+# 상태·로그
+docker compose --env-file .env.msa -f compose.local-msa.yaml ps
+docker compose --env-file .env.msa -f compose.local-msa.yaml logs -f change-service
+
+# 큐에 쌓인 메시지 수 (요청·결과 큐와 DLQ)
+docker exec weave-msa-localstack sh -c 'for q in $(awslocal sqs list-queues --query "QueueUrls[]" --output text); do echo "$q $(awslocal sqs get-queue-attributes --queue-url $q --attribute-names ApproximateNumberOfMessages --query Attributes.ApproximateNumberOfMessages --output text)"; done'
+
+# 중지
+docker compose --env-file .env.msa -f compose.local-msa.yaml down       # 데이터 유지
+docker compose --env-file .env.msa -f compose.local-msa.yaml down -v    # DB·LocalStack 데이터까지 삭제
+```
+
+`local` 프로필이라 서비스 API는 개발용 헤더(`X-Dev-Company-Id`, `X-Dev-Member-Id`, `X-Dev-Member-Role`)로 호출할 수 있다. 단, identity의 사용자 API 일부(프로젝트 멤버 등)는 실제 로그인 토큰이 필요하다.
+
+### 주의
+
+- **AI를 띄운 상태에서 요청 큐를 들여다보지 말 것.** AI 워커가 바로 가져가 큐가 비어 보인다. 발행만 보려면 AI 없이 띄운다. 띄운 뒤 AI 워커만 끄는 것도 안 된다(꺼지기 직전 워커의 수신 요청이 새 메시지를 가져가 한동안 보이지 않는다).
+- **AI 서버는 PDF만 색인한다.** 다른 형식은 결과 없이 건너뛰어 문서 상태가 요청됨(`PENDING`)에 머문다.
+- 큐 주소의 `000000000000`은 LocalStack의 가짜 AWS 계정 번호다. 실제 AWS에서는 계정 번호가 들어간다.
+
 ## DB 접속 정보 (기본값)
 
 | | 메인 DB | 벡터 DB |
