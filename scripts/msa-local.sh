@@ -51,7 +51,7 @@ check_ports() {
     if [[ -n "$owner" ]]; then echo "  포트 ${p}(${name}): ${owner}가 쓰는 중"; busy=1; fi
   done
   if [[ "$busy" -eq 1 ]]; then
-    echo "위 프로그램을 끄고 다시 실행하세요. 모놀리스 환경이면: docker compose -f compose.local.yaml down" >&2
+    echo "위 프로그램을 끄고 다시 실행하세요. 모놀리스 환경이면(AI 프로필까지): docker compose -f compose.local.yaml --profile ai down" >&2
     echo "동시에 띄워야 하면 .env.msa에서 해당 포트를 바꾸세요." >&2
     exit 1
   fi
