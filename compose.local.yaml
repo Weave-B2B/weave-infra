@@ -1,7 +1,59 @@
 # 로컬 개발용 전체 실행 환경
-#   docker compose -f compose.local.yaml up -d --build
-# weave-backend 저장소가 이 저장소와 같은 상위 디렉터리에 있어야 한다 (../weave-backend)
+#   docker compose -f compose.local.yaml up -d --build                # 백엔드·DB·LocalStack
+#   docker compose -f compose.local.yaml --profile ai up -d --build   # AI 서버·워커까지
+# weave-backend(·weave-ai-agent) 저장소가 이 저장소와 같은 상위 디렉터리에 있어야 한다 (../weave-backend, ../weave-ai-agent)
+# 비밀값(JWT 키·OpenAI 키 등)은 .env에 넣는다 (.env.example 참고, git에 올리지 않음). 실행 순서는 docs/local-run-guide.md
 name: weave-local
+
+# 백엔드 ↔ AI가 주고받는 SQS 큐 (init/localstack/02-create-queues.sh가 만든다). 컨테이너끼리는 localstack 이름으로 접속한다
+x-sqs-queues: &sqs-queues
+  SQS_ENDPOINT: http://localstack:4566
+  SQS_INDEX_REQUEST_URL: http://localstack:4566/000000000000/weave-dev-index-request
+  SQS_INDEX_RESULT_URL: http://localstack:4566/000000000000/weave-dev-index-result
+  SQS_ANALYSIS_REQUEST_URL: http://localstack:4566/000000000000/weave-dev-analysis-request
+  SQS_ANALYSIS_RESULT_URL: http://localstack:4566/000000000000/weave-dev-analysis-result
+
+# AI 서버와 워커가 함께 쓰는 설정. 값의 의미는 weave-ai-agent의 .env.example 참고
+x-ai-env: &ai-env
+  <<: *sqs-queues
+  AWS_REGION: ap-northeast-2
+  # LocalStack SQS용 더미 자격 증명. 실제 AWS(Bedrock)를 쓰려면 아래 PDF 전사 설정 참고
+  AWS_ACCESS_KEY_ID: test
+  AWS_SECRET_ACCESS_KEY: test
+  RESULT_TRANSPORT: sqs
+  # 업로드한 문서 원본(S3=LocalStack). 색인할 때 워커가 여기서 파일을 읽는다
+  S3_ENDPOINT: http://localstack:4566
+  S3_ACCESS_KEY_ID: test
+  S3_SECRET_ACCESS_KEY: test
+  S3_SOURCE_BUCKET: weave-dev-files
+  S3_RESULT_BUCKET: weave-dev-files
+  # 실제 모델 분석(llm). 키 없이 화면 흐름만 볼 때는 .env에서 AI_AGENT_MODE=fixture
+  AGENT_MODE: ${AI_AGENT_MODE:-llm}
+  AGENT1_PROMPT_VERSION: a1-draft-v4
+  LLM_PROVIDER: openai
+  LLM_MODEL: ${AI_LLM_MODEL:-gpt-6-luna}
+  LLM_API_KEY: ${LLM_API_KEY:-}
+  # 문서 색인 임베딩. 비우면 LLM_API_KEY를 쓴다
+  EMBED_PROVIDER: ${AI_EMBED_PROVIDER:-openai}
+  EMBED_MODEL: text-embedding-3-small
+  EMBED_DIM: "1024"
+  EMBED_API_KEY: ${EMBED_API_KEY:-}
+  RETRIEVAL_MODE: hybrid
+  VECTOR_STORE: pgvector
+  VECTOR_DB_URL: postgresql://${VECTOR_USER:-weave}:${VECTOR_PASSWORD:-weave}@vector-db:5432/${VECTOR_DB:-weave_vector}
+  # PDF 파서: 품질 낮은 쪽은 이미지로 읽어 전사한다. 기본(bedrock)은 실제 AWS 자격 증명이 필요하므로
+  # 로컬은 OpenAI로 전사한다(키를 따로 주지 않으면 LLM_API_KEY 사용)
+  PDF_PARSER: r2
+  PDF_R2_TRANSCRIBE_PROVIDER: ${AI_PDF_TRANSCRIBE_PROVIDER:-openai}
+  PDF_R2_OPENAI_API_KEY: ${PDF_R2_OPENAI_API_KEY:-${LLM_API_KEY:-}}
+  # 백엔드 내부 API. 토큰은 백엔드 INTERNAL_SERVICE_TOKEN과 같은 값
+  BACKEND_BASE_URL: http://backend:8080
+  BACKEND_INTERNAL_TOKEN: ${INTERNAL_SERVICE_TOKEN:-local-internal-token}
+  KB_SOURCE: backend
+  CALCULATION_MODE: backend
+  # 총괄 오케스트레이션(질문·재분석)과 Clarifier
+  BACKEND_COORDINATION_ENABLED: "true"
+  SUPERVISOR_CLARIFIER_ENABLED: "true"
 
 services:
   backend:
@@ -20,6 +72,16 @@ services:
       # Postman·브라우저에 주는 업로드/다운로드 주소(Presigned URL)는 내 PC 기준 localhost로 만든다
       S3_ENDPOINT: http://localstack:4566
       S3_PUBLIC_ENDPOINT: http://localhost:${LOCALSTACK_PORT:-4566}
+      # 필수 비밀값: 이미지에는 application-secret.yml이 없으므로 .env에서 넣는다 (openssl rand -base64 32).
+      # 비어 있으면 백엔드가 기동하지 못한다
+      APP_JWT_SECRET_BASE64: ${APP_JWT_SECRET_BASE64:-}
+      # 비우면 Google 로그인만 안 되고 이메일 가입·로그인은 된다
+      GOOGLE_CLIENT_ID: ${GOOGLE_CLIENT_ID:-}
+      # AI ↔ 백엔드 내부 API 토큰 (AI의 BACKEND_INTERNAL_TOKEN과 같은 값)
+      INTERNAL_SERVICE_TOKEN: ${INTERNAL_SERVICE_TOKEN:-local-internal-token}
+      # AI와는 SQS 큐로 주고받는다. AI 서버·워커는 --profile ai로 띄운다
+      AI_SERVER_BASE_URL: http://ai:8000
+      <<: *sqs-queues
     ports:
       - "${BACKEND_PORT:-8080}:8080"
     depends_on:
@@ -86,6 +148,43 @@ services:
       interval: 5s
       timeout: 5s
       retries: 20
+
+  # AI API 서버 (--profile ai일 때만 뜬다). 화면 상태 조회·질문 답변 등을 받는다
+  ai:
+    profiles: ["ai"]
+    build:
+      context: ../weave-ai-agent
+      dockerfile: Dockerfile
+    image: weave-ai-agent:local
+    container_name: weave-ai
+    environment:
+      <<: *ai-env
+    ports:
+      - "${AI_PORT:-8000}:8000"
+    depends_on:
+      localstack:
+        condition: service_healthy
+      vector-db:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://localhost:8000/health', timeout=3)"]
+      interval: 10s
+      timeout: 5s
+      retries: 12
+
+  # AI 워커: SQS 요청 큐에서 문서 색인·분석·총괄 오케스트레이션을 받아 처리한다. 없으면 업로드한 문서가 색인되지 않는다
+  ai-worker:
+    profiles: ["ai"]
+    image: weave-ai-agent:local
+    container_name: weave-ai-worker
+    command: ["python", "-m", "app.worker"]
+    environment:
+      <<: *ai-env
+      WORKER_QUEUES: index,analysis
+      WORKER_CONCURRENCY: "2"
+    depends_on:
+      ai:
+        condition: service_healthy
 
 volumes:
   postgres-data:

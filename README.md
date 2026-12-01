@@ -36,6 +36,8 @@ JDK는 필요 없다. 백엔드 빌드는 Docker 안에서 한다.
 
 ## 사용법
 
+> AI 서버·워커까지 띄워 문서 업로드부터 AI 분석까지 확인하려면 [로컬 실행 가이드](docs/local-run-guide.md)를 따른다 (`--profile ai`).
+
 모든 명령은 `weave-infra` 폴더에서 실행한다.
 
 ### 전체 실행
