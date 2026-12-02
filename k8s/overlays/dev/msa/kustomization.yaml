@@ -1,0 +1,50 @@
+# dev MSA: weave-msa 레포의 서비스 4개(identity·project·billing·change) + ai-agent용 내부 라우터
+#   네임스페이스 weave-dev-msa. 모놀리스(weave-dev-backend)를 대신한다
+#   전환 순서·사전 준비·되돌리기는 같은 폴더의 README.md
+#
+# 확인: kubectl kustomize k8s/overlays/dev/msa
+# 미리보기: kubectl diff -k k8s/overlays/dev/msa
+apiVersion: kustomize.config.k8s.io/v1beta1
+kind: Kustomization
+
+namespace: weave-dev-msa
+
+resources:
+  - namespace.yaml
+  - ../../../base/common
+  - ../../../base/msa/identity-service
+  - ../../../base/msa/project-service
+  - ../../../base/msa/billing-service
+  - ../../../base/msa/change-service
+  - ../../../base/msa/internal-router
+  - secret-store.yaml
+  - external-secret.yaml
+  - network-policy.yaml
+  # 전환 1단계(데이터 이전 전)에는 외부 트래픽을 받지 않는다. 데이터 이전·검증이 끝나면 2단계 PR에서 주석을 푼다 (README.md)
+  # - ingress.yaml
+
+# 태그는 Image Updater가 ECR의 최신 dev-<SHA>로 바꿔 커밋한다 (argocd/image-updater.yaml)
+images:
+  - name: identity-service
+    newName: 054554729280.dkr.ecr.ap-northeast-2.amazonaws.com/weave-identity-service
+    newTag: dev-0dfb77b
+  - name: project-service
+    newName: 054554729280.dkr.ecr.ap-northeast-2.amazonaws.com/weave-project-service
+    newTag: dev-0dfb77b
+  - name: billing-service
+    newName: 054554729280.dkr.ecr.ap-northeast-2.amazonaws.com/weave-billing-service
+    newTag: dev-0dfb77b
+  - name: change-service
+    newName: 054554729280.dkr.ecr.ap-northeast-2.amazonaws.com/weave-change-service
+    newTag: dev-0dfb77b
+
+# 서비스마다 공통(common.env) + 서비스별(<서비스>.env). 같은 키는 뒤 파일이 이긴다
+configMapGenerator:
+  - name: identity-service-config
+    envs: [common.env, identity.env]
+  - name: project-service-config
+    envs: [common.env, project.env]
+  - name: billing-service-config
+    envs: [common.env, billing.env]
+  - name: change-service-config
+    envs: [common.env, change.env]

@@ -19,7 +19,11 @@
       ],
       "Resource": [
         "arn:aws:ecr:ap-northeast-2:054554729280:repository/weave-backend",
-        "arn:aws:ecr:ap-northeast-2:054554729280:repository/weave-ai-agent"
+        "arn:aws:ecr:ap-northeast-2:054554729280:repository/weave-ai-agent",
+        "arn:aws:ecr:ap-northeast-2:054554729280:repository/weave-identity-service",
+        "arn:aws:ecr:ap-northeast-2:054554729280:repository/weave-project-service",
+        "arn:aws:ecr:ap-northeast-2:054554729280:repository/weave-billing-service",
+        "arn:aws:ecr:ap-northeast-2:054554729280:repository/weave-change-service"
       ]
     }
   ]

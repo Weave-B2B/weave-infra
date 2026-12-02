@@ -1,0 +1,17 @@
+# 다른 서비스·내부 라우터·ALB(target-type ip)가 쓰는 주소: http://project-service:8080 (네임스페이스 밖에서는 project-service.<네임스페이스>)
+apiVersion: v1
+kind: Service
+metadata:
+  name: project-service
+spec:
+  type: ClusterIP
+  selector:
+    app.kubernetes.io/name: project-service
+  ports:
+    - name: http
+      port: 8080
+      targetPort: http
+    # Prometheus 수집용 (/actuator/prometheus). Ingress는 http 포트만 쓰므로 외부로 노출되지 않는다
+    - name: metrics
+      port: 8081
+      targetPort: metrics

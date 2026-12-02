@@ -2,6 +2,7 @@
 #   - 태그는 CI가 dev 머지 때 올리는 dev-<커밋 SHA 7자리>만 본다 (main-*, ci-*는 무시)
 #   - 그중 가장 최근에 빌드된 이미지를 고른다 (newest-build)
 #   - 바꾼 내용은 kustomization.yaml에 커밋한다 (kustomize edit set image와 같은 결과)
+# weave-dev-msa는 서비스마다 ECR 저장소가 따로 있다(weave-<서비스>). weave-msa CI가 dev 머지 때 네 저장소에 같은 dev-<SHA>로 올린다
 # 커밋은 PR 없이 dev에 바로 들어간다. dev 브랜치 보호 규칙을 켜게 되면 이 커밋이 막히지 않는지 확인한다
 apiVersion: argocd-image-updater.argoproj.io/v1alpha1
 kind: ImageUpdater
@@ -35,3 +36,37 @@ spec:
           manifestTargets:
             kustomize:
               name: weave-ai-agent
+    - namePattern: weave-dev-msa
+      images:
+        - alias: identity-service
+          imageName: 054554729280.dkr.ecr.ap-northeast-2.amazonaws.com/weave-identity-service
+          commonUpdateSettings:
+            updateStrategy: newest-build
+            allowTags: regexp:^dev-[0-9a-f]{7}$
+          manifestTargets:
+            kustomize:
+              name: identity-service
+        - alias: project-service
+          imageName: 054554729280.dkr.ecr.ap-northeast-2.amazonaws.com/weave-project-service
+          commonUpdateSettings:
+            updateStrategy: newest-build
+            allowTags: regexp:^dev-[0-9a-f]{7}$
+          manifestTargets:
+            kustomize:
+              name: project-service
+        - alias: billing-service
+          imageName: 054554729280.dkr.ecr.ap-northeast-2.amazonaws.com/weave-billing-service
+          commonUpdateSettings:
+            updateStrategy: newest-build
+            allowTags: regexp:^dev-[0-9a-f]{7}$
+          manifestTargets:
+            kustomize:
+              name: billing-service
+        - alias: change-service
+          imageName: 054554729280.dkr.ecr.ap-northeast-2.amazonaws.com/weave-change-service
+          commonUpdateSettings:
+            updateStrategy: newest-build
+            allowTags: regexp:^dev-[0-9a-f]{7}$
+          manifestTargets:
+            kustomize:
+              name: change-service

@@ -9,6 +9,9 @@ backend와 ai-agent는 **네임스페이스를 따로** 씁니다.
 |---|---|---|
 | backend | `weave-dev-backend` | `http://weave-backend.weave-dev-backend:8080` |
 | ai-agent | `weave-dev-ai-agent` | `http://weave-ai-agent.weave-dev-ai-agent:8000` |
+| msa (2026-12-02부터 backend 대신) | `weave-dev-msa` | `http://<identity\|project\|billing\|change>-service.weave-dev-msa:8080` (ai-agent는 `http://internal-router.weave-dev-msa:8080`) |
+
+MSA 전환 순서·사전 준비·되돌리기는 [`overlays/dev/msa/README.md`](overlays/dev/msa/README.md)에 있습니다.
 
 ```
 k8s/
@@ -16,10 +19,12 @@ k8s/
     common/                 # 모든 앱 네임스페이스 공통 NetworkPolicy: 기본 차단, DNS, AWS 443
     backend/                # Deployment, Service, HPA, PDB, ServiceAccount, monitoring 수집 허용
     ai-agent/               # 위와 같은 구성
+    msa/<서비스>/           # MSA 서비스 4개 (backend와 같은 구성), internal-router/ (ai-agent용 임시 라우터)
   overlays/dev/
     kustomization.yaml      # backend, ai-agent를 묶기만 함 (한 번에 확인·적용)
     backend/                # 네임스페이스, 이미지 태그, config.env, SecretStore, ExternalSecret, NetworkPolicy, ingress.yaml
     ai-agent/               # 위와 같은 구성 (Ingress 없음)
+    msa/                    # 서비스 4개 + 내부 라우터, 서비스별 Ingress (README.md에 전환 순서)
 eks/
   eso-values.yaml           # External Secrets Operator Helm 값
   iam/*.json                # Pod Identity로 연결할 IAM 정책
