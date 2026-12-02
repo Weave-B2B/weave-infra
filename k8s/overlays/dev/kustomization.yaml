@@ -1,6 +1,7 @@
 # dev 환경: backend와 ai-agent를 각자 네임스페이스에 둔다
 #   backend  → weave-dev-backend   (overlays/dev/backend)
 #   ai-agent → weave-dev-ai-agent  (overlays/dev/ai-agent)
+#   msa      → weave-dev-msa       (overlays/dev/msa, 2026-12-02부터 backend를 대신한다)
 # 이 파일은 두 개를 묶기만 한다. 한 번에 확인·적용할 때 쓴다
 #
 # 확인: kubectl kustomize k8s/overlays/dev
@@ -14,3 +15,4 @@ kind: Kustomization
 resources:
   - backend
   - ai-agent
+  - msa

@@ -1,4 +1,7 @@
-# dev backend·ai-agent를 weave-infra dev 브랜치의 k8s/overlays/dev/<앱>과 맞춘다
+# dev backend·ai-agent·msa를 weave-infra dev 브랜치의 k8s/overlays/dev/<앱>과 맞춘다
+#
+# 2026-12-02 MSA 전환: 백엔드는 weave-dev-msa(서비스 4개)가 맡는다. weave-dev-backend(모놀리스)는 되돌리기용으로
+# Application만 남기고 자동 동기화를 껐다 (전환 전에 Deployment를 0으로 내린다. 순서는 k8s/overlays/dev/msa/README.md)
 #
 # 자동 동기화(automated)를 켜 둔다. weave-infra dev에 커밋이 들어오면(Image Updater 태그 커밋 포함) 몇 분 안에 배포된다
 #   - 앱 레포 dev 머지 → ECR 이미지 → 태그 커밋 → 배포까지 사람 손 없이 진행된다. Flyway 마이그레이션도 자동으로 dev RDS에 적용된다
@@ -20,9 +23,11 @@ spec:
     server: https://kubernetes.default.svc
     namespace: weave-dev-backend
   syncPolicy:
-    automated:
-      prune: true
-      selfHeal: true
+    # MSA 전환으로 자동 동기화를 껐다. 켜 두면 selfHeal·HPA가 내려 둔 모놀리스를 다시 띄운다
+    # 되돌릴 때만 다시 켠다 (k8s/overlays/dev/msa/README.md의 되돌리기)
+    # automated:
+    #   prune: true
+    #   selfHeal: true
     syncOptions:
       - ApplyOutOfSyncOnly=true
 ---
@@ -39,6 +44,27 @@ spec:
   destination:
     server: https://kubernetes.default.svc
     namespace: weave-dev-ai-agent
+  syncPolicy:
+    automated:
+      prune: true
+      selfHeal: true
+    syncOptions:
+      - ApplyOutOfSyncOnly=true
+---
+# MSA 서비스 4개(identity·project·billing·change) + ai-agent용 내부 라우터
+apiVersion: argoproj.io/v1alpha1
+kind: Application
+metadata:
+  name: weave-dev-msa
+spec:
+  project: default
+  source:
+    repoURL: https://github.com/Weave-B2B/weave-infra.git
+    targetRevision: dev
+    path: k8s/overlays/dev/msa
+  destination:
+    server: https://kubernetes.default.svc
+    namespace: weave-dev-msa
   syncPolicy:
     automated:
       prune: true

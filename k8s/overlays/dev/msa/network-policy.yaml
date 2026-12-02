@@ -1,0 +1,141 @@
+# dev MSA 전용 통신 규칙 (기본 차단·DNS·AWS 443은 base/common, monitoring 수집은 base/msa/<서비스>)
+# 모놀리스(overlays/dev/backend/network-policy.yaml)와 같은 규칙을 서비스 단위로 나눴다
+# weave VPC(vpc-02a69be5a9724a659) CIDR: 10.0.0.0/16
+# 1) ALB → 서비스 4개 8080 (ALB는 public subnet 2개 안에만 있으므로 그 대역만 허용한다)
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: allow-alb-to-services
+spec:
+  podSelector:
+    matchExpressions:
+      - { key: app.kubernetes.io/name, operator: In, values: [identity-service, project-service, billing-service, change-service] }
+  policyTypes: ["Ingress"]
+  ingress:
+    - from:
+        - ipBlock:
+            cidr: 10.0.0.0/20 # weave-dev-public-a (ALB)
+        - ipBlock:
+            cidr: 10.0.16.0/20 # weave-dev-public-c (ALB)
+      ports:
+        - { protocol: TCP, port: 8080 }
+---
+# 2) 네임스페이스 안 서비스 간 내부 API (/internal/v1/**, X-Internal-Token). 내부 라우터 → project·change 포함
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: allow-same-namespace-8080
+spec:
+  podSelector: {}
+  policyTypes: ["Ingress", "Egress"]
+  ingress:
+    - from:
+        - podSelector: {}
+      ports:
+        - { protocol: TCP, port: 8080 }
+  egress:
+    - to:
+        - podSelector: {}
+      ports:
+        - { protocol: TCP, port: 8080 }
+---
+# 3) 서비스 4개 → RDS 5432 (같은 DB, 서비스마다 자기 스키마)
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: allow-rds-egress
+spec:
+  podSelector:
+    matchExpressions:
+      - { key: app.kubernetes.io/name, operator: In, values: [identity-service, project-service, billing-service, change-service] }
+  policyTypes: ["Egress"]
+  egress:
+    - to:
+        - ipBlock:
+            cidr: 10.0.0.0/16 # weave VPC
+      ports:
+        - { protocol: TCP, port: 5432 }
+---
+# 4) ai-agent(weave-dev-ai-agent) → 내부 라우터·project·change 8080
+#    지금은 내부 라우터만 쓴다. project·change는 ai-agent가 서비스 주소 2개를 받게 되면 직접 부른다
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: allow-ai-agent-to-msa
+spec:
+  podSelector:
+    matchExpressions:
+      - { key: app.kubernetes.io/name, operator: In, values: [internal-router, project-service, change-service] }
+  policyTypes: ["Ingress"]
+  ingress:
+    - from:
+        - namespaceSelector:
+            matchLabels:
+              kubernetes.io/metadata.name: weave-dev-ai-agent
+          podSelector:
+            matchExpressions: # API 서버와 SQS 워커
+              - { key: app.kubernetes.io/name, operator: In, values: [weave-ai-agent, weave-ai-agent-worker] }
+      ports:
+        - { protocol: TCP, port: 8080 }
+---
+# 5) change-service → ai-agent 분석 요청 (AI_SERVER_BASE_URL)
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: allow-change-egress-to-ai-agent
+spec:
+  podSelector:
+    matchLabels:
+      app.kubernetes.io/name: change-service
+  policyTypes: ["Egress"]
+  egress:
+    - to:
+        - namespaceSelector:
+            matchLabels:
+              kubernetes.io/metadata.name: weave-dev-ai-agent
+          podSelector:
+            matchLabels:
+              app.kubernetes.io/name: weave-ai-agent
+      ports:
+        - { protocol: TCP, port: 8000 }
+---
+# 6) identity-service → Gmail SMTP(smtp.gmail.com:587). 인증번호·비밀번호 재설정 메일
+#    Gmail 수집(change)은 Gmail API(443)를 쓰므로 base/common의 443 규칙으로 충분하다
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: allow-identity-smtp-egress
+spec:
+  podSelector:
+    matchLabels:
+      app.kubernetes.io/name: identity-service
+  policyTypes: ["Egress"]
+  egress:
+    - to:
+        - ipBlock:
+            cidr: 0.0.0.0/0
+      ports:
+        - { protocol: TCP, port: 587 }
+---
+# 7) 서비스 4개 → monitoring의 Alloy OTLP HTTP (트레이스)
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: allow-services-egress-to-alloy
+spec:
+  podSelector:
+    matchExpressions:
+      - { key: app.kubernetes.io/name, operator: In, values: [identity-service, project-service, billing-service, change-service] }
+  policyTypes: ["Egress"]
+  egress:
+    - to:
+        - namespaceSelector:
+            matchLabels:
+              kubernetes.io/metadata.name: monitoring
+          podSelector:
+            matchLabels:
+              app.kubernetes.io/name: alloy
+              app.kubernetes.io/instance: weave-alloy
+      ports:
+        - protocol: TCP
+          port: 4318

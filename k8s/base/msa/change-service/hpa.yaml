@@ -1,0 +1,20 @@
+# CPU 사용률 기준으로 Pod 수를 조절한다 (metrics-server 애드온 사용)
+# 노드가 t3.medium 2대 고정이라 maxReplicas를 늘려도 노드가 꽉 차면 Pending이 된다
+apiVersion: autoscaling/v2
+kind: HorizontalPodAutoscaler
+metadata:
+  name: change-service
+spec:
+  scaleTargetRef:
+    apiVersion: apps/v1
+    kind: Deployment
+    name: change-service
+  minReplicas: 1
+  maxReplicas: 2
+  metrics:
+    - type: Resource
+      resource:
+        name: cpu
+        target:
+          type: Utilization
+          averageUtilization: 70 # requests.cpu 대비 비율

@@ -1,0 +1,19 @@
+# 내부 라우터: ai-agent가 부르는 백엔드 내부 API(/internal/v1/**)를 project-service·change-service로 나눠 보낸다
+# 임시 조치다. ai-agent는 BACKEND_BASE_URL 하나로 모놀리스를 불렀는데, MSA에서는 그 API가 두 서비스로 나뉘었다
+# ai-agent가 서비스 주소 2개(BACKEND_PROJECT_BASE_URL, BACKEND_CHANGE_BASE_URL)를 받도록 바뀌면 이 디렉터리를 지운다
+apiVersion: kustomize.config.k8s.io/v1beta1
+kind: Kustomization
+
+labels:
+  - pairs:
+      app.kubernetes.io/part-of: weave
+    includeSelectors: false
+
+resources:
+  - deployment.yaml
+  - service.yaml
+
+configMapGenerator:
+  - name: internal-router-nginx
+    files:
+      - nginx.conf

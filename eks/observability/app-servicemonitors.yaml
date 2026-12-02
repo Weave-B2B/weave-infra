@@ -53,3 +53,33 @@ spec:
           replacement: weave-ai
         - targetLabel: environment
           replacement: dev
+---
+# MSA 서비스 4개 (weave-dev-msa). application 라벨은 서비스 이름 (identity-service 등)
+# 모놀리스 대시보드(application="weave-backend")는 그대로 두었다. MSA용 패널은 후속 작업
+apiVersion: monitoring.coreos.com/v1
+kind: ServiceMonitor
+metadata:
+  name: weave-msa
+  namespace: monitoring
+  labels:
+    release: weave-monitoring
+spec:
+  namespaceSelector:
+    matchNames:
+      - weave-dev-msa
+  selector:
+    matchLabels:
+      app.kubernetes.io/part-of: weave
+  endpoints:
+    - port: metrics
+      path: /actuator/prometheus
+      interval: 30s
+      scrapeTimeout: 10s
+      relabelings:
+        - sourceLabels: [__meta_kubernetes_service_name]
+          regex: (identity|project|billing|change)-service
+          action: keep
+        - sourceLabels: [__meta_kubernetes_service_name]
+          targetLabel: application
+        - targetLabel: environment
+          replacement: dev

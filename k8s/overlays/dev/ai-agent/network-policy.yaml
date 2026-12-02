@@ -90,3 +90,47 @@ spec:
       ports:
         - protocol: TCP
           port: 4318
+---
+# MSA(weave-dev-msa) change-service → ai-agent 분석 요청 (AI_SERVER_BASE_URL)
+#   모놀리스 규칙(allow-backend-to-ai-agent)은 되돌리기 기간이 끝나면 지운다
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: allow-msa-change-to-ai-agent
+spec:
+  podSelector:
+    matchLabels:
+      app.kubernetes.io/name: weave-ai-agent
+  policyTypes: ["Ingress"]
+  ingress:
+    - from:
+        - namespaceSelector:
+            matchLabels:
+              kubernetes.io/metadata.name: weave-dev-msa
+          podSelector:
+            matchLabels:
+              app.kubernetes.io/name: change-service
+      ports:
+        - { protocol: TCP, port: 8000 }
+---
+# ai-agent → MSA(weave-dev-msa) 내부 API
+#   지금은 내부 라우터(BACKEND_BASE_URL)만 쓴다. ai-agent가 서비스 주소 2개를 받게 되면 project·change를 직접 부른다
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: allow-ai-agent-egress-to-msa
+spec:
+  podSelector:
+    matchExpressions: # API 서버와 SQS 워커
+      - { key: app.kubernetes.io/name, operator: In, values: [weave-ai-agent, weave-ai-agent-worker] }
+  policyTypes: ["Egress"]
+  egress:
+    - to:
+        - namespaceSelector:
+            matchLabels:
+              kubernetes.io/metadata.name: weave-dev-msa
+          podSelector:
+            matchExpressions:
+              - { key: app.kubernetes.io/name, operator: In, values: [internal-router, project-service, change-service] }
+      ports:
+        - { protocol: TCP, port: 8080 }

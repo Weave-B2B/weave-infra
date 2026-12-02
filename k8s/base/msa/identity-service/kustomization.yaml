@@ -1,0 +1,18 @@
+# identity-service: 인증·조직 (로그인·JWT 발급·JWKS·회사·구성원·감사)
+# weave-msa 레포의 identity-service 모듈 이미지. 네임스페이스·이미지 태그·설정·시크릿은 overlays/<환경>/msa에서 정한다
+# 구조는 base/backend(모놀리스)와 같다. 앱 포트 8080, 관리 포트 8081(actuator health·prometheus)
+apiVersion: kustomize.config.k8s.io/v1beta1
+kind: Kustomization
+
+labels:
+  - pairs:
+      app.kubernetes.io/part-of: weave
+    includeSelectors: false # selector는 바꾸지 않는다 (Deployment selector는 생성 후 변경 불가)
+
+resources:
+  - serviceaccount.yaml
+  - deployment.yaml
+  - service.yaml
+  - hpa.yaml
+  - pdb.yaml
+  - network-policy.yaml

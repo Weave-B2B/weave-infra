@@ -1,0 +1,13 @@
+# ai-agent의 BACKEND_BASE_URL: http://internal-router.<네임스페이스>:8080
+apiVersion: v1
+kind: Service
+metadata:
+  name: internal-router
+spec:
+  type: ClusterIP
+  selector:
+    app.kubernetes.io/name: internal-router
+  ports:
+    - name: http
+      port: 8080
+      targetPort: http
