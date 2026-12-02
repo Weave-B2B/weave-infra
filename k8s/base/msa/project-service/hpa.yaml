@@ -10,7 +10,9 @@ spec:
     kind: Deployment
     name: project-service
   minReplicas: 1
-  maxReplicas: 2
+  # 지금은 1로 고정한다. JVM 기동 중 CPU가 requests(100m)의 수십 배로 튀어 HPA가 바로 2개로 늘리는데,
+  # 노드 메모리 여유가 없어 늘린 Pod는 Pending에 걸린다 (2026-12-02 확인). 노드 여유가 생기면 2로 되돌린다
+  maxReplicas: 1
   metrics:
     - type: Resource
       resource:
