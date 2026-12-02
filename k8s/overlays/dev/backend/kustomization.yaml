@@ -19,7 +19,7 @@ resources:
 images:
   - name: weave-backend
     newName: 054554729280.dkr.ecr.ap-northeast-2.amazonaws.com/weave-backend
-    newTag: dev-cf6ef64
+    newTag: dev-2a38e6c
 
 # 비밀이 아닌 설정값. 내용이 바뀌면 ConfigMap 이름 뒤 해시가 바뀌어 Pod가 자동으로 다시 뜬다
 configMapGenerator:
