@@ -208,11 +208,13 @@ docker exec weave-localstack awslocal sqs get-queue-attributes \
 | `ai-agent` | `weave-msa-ai-agent` | `../weave-ai-agent/Dockerfile` | 8000 | AI API 서버(서비스가 HTTP로 부름) |
 | `ai-worker` | `weave-msa-ai-worker` | `../weave-ai-agent/Dockerfile`(같은 이미지) | 없음(큐만 처리) | SQS 요청 큐에서 메시지를 꺼내 처리하는 워커. 밖에서 접속하지 않아 포트를 열지 않는다 |
 | `backend-gateway` | `weave-msa-backend-gateway` | `nginx:1.27-alpine` | 8080 | 로컬 입구(운영 Ingress 역할): 사용자 API `/api/v1`을 서비스 4개에, AI 전용 `/internal`을 project·change에 경로로 나눠 보냄 |
-| `postgres` | `weave-msa-postgres` | `pgvector/pgvector:pg16` | 5432 | DB 하나에 서비스별 스키마(`identity`·`project`·`change`·`billing`)와 서비스별 계정, AI 색인 벡터 |
+| `postgres` | `weave-msa-postgres` | `pgvector/pgvector:pg16` | 5432 | 서비스별 스키마(`identity`·`project`·`change`·`billing`)와 서비스별 계정 |
+| `vector-db` | `weave-msa-vector-db` | `pgvector/pgvector:0.8.7-pg18` | 5433 | AI 문서 임베딩 전용 벡터 DB (`weave_vector`) |
 | `localstack` | `weave-msa-localstack` | `localstack/localstack:3.8` | 4566 | S3 버킷 `weave-dev-files`, SQS 큐 `weave-dev-*` |
 
 - `weave-msa`와 `weave-ai-agent`도 `weave-infra`와 같은 상위 폴더에 clone되어 있어야 한다.
-- 각 서비스는 시작할 때 자기 스키마를 만든다(Flyway). `postgres`는 최초 기동 때 `vector` 확장을 만든다.
+- 각 서비스는 시작할 때 자기 스키마를 만든다(Flyway). AI 벡터는 서비스 DB와 분리된 `vector-db`에 저장한다.
+- 벡터 DB를 분리했으므로 이미 색인한 문서는 다시 색인해야 한다. 예전 서비스 DB의 `public.chunk_embedding`은 더 이상 사용하지 않는다.
 - 프론트와 API 호출은 `backend-gateway`(`http://localhost:8080`) 하나로 한다. 프론트의 기본 백엔드 주소와 같아 프론트를 그대로 붙일 수 있다. 경로 규칙(`init/backend-gateway/default.conf`)은 **운영 k8s Ingress 규칙과 같게 유지**한다. 같은 `/api/v1/projects` 아래를 여러 서비스가 나눠 가져서 더 구체적인 규칙이 먼저다(`/projects/{id}/change-requests/{id}/margin-preview`→project, `/projects/{id}/members`→identity, `/projects/{id}/change-requests`·`evidences`·`request-items`→change, 나머지 `/projects`→project).
 - AI 서버는 백엔드 주소를 하나만 받는다. AI가 부르는 내부 API는 project와 change에 나뉘어 있어서 gateway가 `/internal` 경로도 나눠 보낸다. 이 부분은 임시 방편이며, AI가 서비스별 주소를 받게 바뀌면 지운다. 운영의 외부용 Ingress에는 `/internal`을 올리지 않는다.
 
@@ -235,7 +237,7 @@ docker exec weave-localstack awslocal sqs get-queue-attributes \
 [ -f .env.msa ] || cp .env.msa.example .env.msa   # 이미 있으면 덮어쓰지 않음
 ```
 - 항상 `--env-file .env.msa`로 실행한다. 주지 않으면 compose가 모놀리스용 `.env`를 읽는다.
-- 호스트 포트는 모놀리스 로컬 환경과 같은 번호다(입구 8080, Postgres 5432, LocalStack 4566, AI 8000). **모놀리스 환경과 동시에 띄우지 않는다.** `start`가 포트를 먼저 확인하고, 이미 쓰는 프로그램이 있으면 알려 주고 멈춘다. 동시에 띄워야 하면 `.env.msa`에서 포트를 바꾼다.
+- 호스트 포트는 모놀리스 로컬 환경과 같은 번호다(입구 8080, Postgres 5432, 벡터 DB 5433, LocalStack 4566, AI 8000). **모놀리스 환경과 동시에 띄우지 않는다.** `start`가 포트를 먼저 확인하고, 이미 쓰는 프로그램이 있으면 알려 주고 멈춘다. 동시에 띄워야 하면 `.env.msa`에서 포트를 바꾼다.
 - MSA AI의 기본 동작값은 `weave-ai-agent/.env.example`을 따른다: OpenAI(`AI_AGENT_MODE=llm`, `AI_LLM_PROVIDER=openai`, `AI_EMBED_PROVIDER=openai`)이며 OpenAI 키는 `.env.msa`의 `LLM_API_KEY`에 넣는다. `.env.msa`에서 AI 값을 지우면 compose는 키 없이 뜨는 fixture·fake로 동작한다. 키 없이 띄우려면 `AI_AGENT_MODE=fixture`, `AI_LLM_PROVIDER=fake`, `AI_EMBED_PROVIDER=fake`로 바꿀 수 있지만 **AI 총괄 실행은 첫 판단에서 `fake 응답 부족`으로 멈춘다.** Bedrock은 `AI_LLM_PROVIDER=bedrock`, `AI_LLM_MODEL`, `AI_EMBED_PROVIDER=bedrock`, `AI_EMBED_MODEL`, `AI_PDF_TRANSCRIBE_PROVIDER=bedrock`과 AWS 자격 증명을 `.env.msa`에 넣는다. 예전에 `AGENT_MODE`·`EMBED_PROVIDER`를 사용했다면 `AI_AGENT_MODE`·`AI_EMBED_PROVIDER`로 이름을 바꾼다.
 - 테스트 문서만 사용한다. 분석·색인 내용은 설정한 외부 LLM 또는 임베딩 provider로 전송된다.
 - Bedrock은 본인 AWS 계정에 해당 모델의 `bedrock:InvokeModel` 권한이 필요하며, 배포 환경의 Pod 역할 권한과는 별개다. AWS 자격 증명은 `aws login --profile <프로필>` 뒤 `aws configure export-credentials --profile <프로필> --format env`가 출력하는 세 줄을 `.env.msa`에 넣는다(임시 키라 만료되면 다시 넣고 AI를 다시 띄운다).

@@ -2,11 +2,11 @@
 #
 # 실행 (MSA 전용 설정 파일 사용, 모놀리스용 .env는 읽지 않음):
 #   [ -f .env.msa ] || cp .env.msa.example .env.msa   (이미 있으면 덮어쓰지 않음, scripts/msa-local.sh start도 자동으로 만든다)
-#   docker compose --env-file .env.msa -f compose.local-msa.yaml up -d --build
+#   docker compose --env-file .env.msa -f compose.local-msa.yaml up -d --build  # 서비스 DB·분리 벡터 DB·LocalStack·AI
 # AI 없이 서비스·큐만 확인할 때는 서비스 이름을 지정한다(postgres·localstack은 함께 뜬다):
 #   docker compose --env-file .env.msa -f compose.local-msa.yaml up -d --build identity-service project-service change-service billing-service
 #
-# 기본 AI는 fixture 모드라서 LLM 키 없이도 기동한다.
+# 기본 AI 동작값은 weave-ai-agent/.env.example 기준(OpenAI)이며, 분리 벡터 DB는 vector-db로 접속한다.
 # 실제 LLM을 사용할 때는 AI_AGENT_MODE=llm과 LLM_* 변수를 별도로 주입한다.
 name: weave-local-msa
 
@@ -151,8 +151,8 @@ services:
       # 임시: AI가 서비스별 주소를 받게 바뀌면 backend-gateway를 지우고 project·change 주소를 직접 준다(init/backend-gateway/default.conf 참고)
       BACKEND_BASE_URL: http://backend-gateway:8080
       BACKEND_INTERNAL_TOKEN: ${INTERNAL_SERVICE_TOKEN:-local-msa-internal-token}
-      # AI 문서 색인 벡터는 관리 계정으로 public에 저장한다(서비스 스키마와 별개)
-      VECTOR_DB_URL: postgresql://${POSTGRES_USER:-weave}:${POSTGRES_PASSWORD:-weave}@postgres:5432/${POSTGRES_DB:-weave}
+      # AI 문서 색인은 서비스 DB와 분리한 vector-db의 관리 계정으로 저장한다
+      VECTOR_DB_URL: postgresql://${VECTOR_USER:-weave}:${VECTOR_PASSWORD:-weave}@vector-db:5432/${VECTOR_DB:-weave_vector}
       KB_SOURCE: backend
       CALCULATION_MODE: backend
       # 총괄 오케스트레이션(질문·재분석)과 Clarifier
@@ -167,6 +167,8 @@ services:
       - "${AI_AGENT_PORT:-8000}:8000"
     depends_on:
       localstack:
+        condition: service_healthy
+      vector-db:
         condition: service_healthy
       backend-gateway:
         condition: service_started
@@ -199,6 +201,8 @@ services:
     depends_on:
       localstack:
         condition: service_healthy
+      vector-db:
+        condition: service_healthy
       ai-agent:
         condition: service_started
 
@@ -219,16 +223,34 @@ services:
       - "${POSTGRES_PORT:-5432}:5432"
     volumes:
       - weave-msa-pgdata:/var/lib/postgresql/data
-      # 최초 기동 때(데이터가 빈 볼륨) 실행: 서비스별 계정·권한(weave-msa #36에서 정의, 같은 파일을 그대로 씀) → vector 확장
+      # 최초 기동 때(데이터가 빈 볼륨) 실행: 서비스별 계정·권한(weave-msa #36에서 정의, 같은 파일을 그대로 씀)
       - ../weave-msa/docker/postgres/init-accounts.sh:/docker-entrypoint-initdb.d/00-init-accounts.sh:ro
       - ../weave-msa/docker/postgres/01-create-roles.sql:/docker-entrypoint-initdb.d/01-create-roles.sql.in:ro
       - ../weave-msa/docker/postgres/02-grant-weave.sql:/docker-entrypoint-initdb.d/02-grant-weave.sql.in:ro
-      - ./init/vector-db/01-extension.sql:/docker-entrypoint-initdb.d/10-vector-extension.sql:ro
     healthcheck:
       test: ["CMD-SHELL", "pg_isready -U $${POSTGRES_USER} -d $${POSTGRES_DB}"]
       interval: 5s
       timeout: 3s
       retries: 20
+
+  # AI 문서 임베딩 전용 DB (서비스 DB와 분리, 모놀리스·배포와 같은 구성)
+  # vector 확장·chunk_embedding 테이블은 AI가 첫 색인 때 만든다(weave-ai-agent db/vector, 배포 RDS와 같은 방식)
+  vector-db:
+    image: pgvector/pgvector:0.8.7-pg18
+    container_name: weave-msa-vector-db
+    environment:
+      POSTGRES_DB: ${VECTOR_DB:-weave_vector}
+      POSTGRES_USER: ${VECTOR_USER:-weave}
+      POSTGRES_PASSWORD: ${VECTOR_PASSWORD:-weave}
+    ports:
+      - "${VECTOR_PORT:-5433}:5432"
+    volumes:
+      - weave-msa-vector-data:/var/lib/postgresql
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U $${POSTGRES_USER} -d $${POSTGRES_DB}"]
+      interval: 5s
+      timeout: 3s
+      retries: 10
 
   localstack:
     image: localstack/localstack:3.8
@@ -251,4 +273,5 @@ services:
 
 volumes:
   weave-msa-pgdata:
+  weave-msa-vector-data:
   weave-msa-localstack-data:
