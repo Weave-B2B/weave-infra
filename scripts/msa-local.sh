@@ -19,6 +19,9 @@ cd "$root"
 env_file=.env.msa
 compose_file=compose.local-msa.yaml
 services="identity project change billing"
+local_keys_dir=.local-keys
+local_private_key_file="$local_keys_dir/jwt-private.pem"
+local_key_id_file="$local_keys_dir/jwt-key-id"
 
 ensure_env() {
   if [[ ! -f "$env_file" ]]; then
@@ -30,6 +33,43 @@ ensure_env() {
 }
 
 dc() { docker compose --env-file "$env_file" -f "$compose_file" "$@"; }
+
+ensure_rsa_keys() {
+  local private_key key_id generated_kid
+  private_key="${APP_JWT_RSA_PRIVATE_KEY:-}"
+  key_id="${APP_JWT_RSA_KEY_ID:-}"
+
+  if [[ -n "$private_key" || -n "$key_id" ]]; then
+    if [[ -z "$private_key" || -z "$key_id" ]]; then
+      echo "APP_JWT_RSA_PRIVATE_KEY와 APP_JWT_RSA_KEY_ID는 함께 설정해야 합니다." >&2
+      exit 1
+    fi
+    export APP_JWT_RSA_PRIVATE_KEY="$private_key" APP_JWT_RSA_KEY_ID="$key_id"
+    echo "RSA 키: .env.msa에서 제공된 값 사용(값은 출력하지 않음)"
+    return
+  fi
+
+  mkdir -p "$local_keys_dir"
+  if [[ ! -s "$local_private_key_file" ]]; then
+    echo "로컬 RSA 키를 생성합니다(.local-keys/에 저장, 개인키는 출력하지 않음)..."
+    openssl genpkey -algorithm RSA -pkeyopt rsa_keygen_bits:2048 \
+      -out "$local_private_key_file" >/dev/null 2>&1
+    chmod 600 "$local_private_key_file"
+  fi
+  if [[ ! -s "$local_key_id_file" ]]; then
+    generated_kid="local-$(date +%Y%m%d%H%M%S)"
+    printf '%s\n' "$generated_kid" > "$local_key_id_file"
+    chmod 600 "$local_key_id_file"
+  fi
+  private_key="$(awk 'NR > 1 { printf "\\n" } { printf "%s", $0 }' "$local_private_key_file")"
+  key_id="$(tr -d '\r\n' < "$local_key_id_file")"
+  if [[ -z "$private_key" || -z "$key_id" ]]; then
+    echo "로컬 RSA 키 파일이 비어 있습니다." >&2
+    exit 1
+  fi
+  export APP_JWT_RSA_PRIVATE_KEY="$private_key" APP_JWT_RSA_KEY_ID="$key_id"
+  echo "RSA 키: .local-keys의 기존/신규 값 사용(값은 출력하지 않음)"
+}
 
 need_repo() {
   if [[ ! -d "../$1" ]]; then
@@ -134,6 +174,20 @@ wait_services() {
   done
 }
 
+check_jwks() {
+  local body kid_count
+  body="$(curl -fsS "http://localhost:${IDENTITY_PORT:-8084}/.well-known/jwks.json")" || {
+    echo "JWKS 확인 실패: identity-service의 JWKS에 접근할 수 없습니다." >&2
+    return 1
+  }
+  kid_count="$(printf '%s' "$body" | grep -o '"kid"' | wc -l | tr -d ' ')"
+  if [[ "$kid_count" -lt 1 ]]; then
+    echo "JWKS 확인 실패: kid가 있는 키가 없습니다." >&2
+    return 1
+  fi
+  echo "JWKS 확인: RSA 공개키 ${kid_count}개(kid 값은 출력하지 않음)"
+}
+
 check_routes() {
   # 로그인 없이 부르면 각 서비스가 401을 준다 → gateway가 그 서비스까지 전달했다는 뜻
   local base="http://localhost:${GATEWAY_PORT}" fails=0 line name path got
@@ -156,6 +210,7 @@ case "$cmd" in
   start|up)
     need_repo weave-msa; need_repo weave-ai-agent; need_accounts_files
     ensure_env
+    ensure_rsa_keys
     echo "포트 확인..."
     check_ports
     echo "DB 기동과 계정 확인..."
@@ -168,6 +223,7 @@ case "$cmd" in
     echo "이미지 빌드와 기동 중입니다(처음에는 몇 분 걸립니다)..."
     dc up -d --build
     wait_services
+    check_jwks
     echo "gateway 경로 확인:"
     if ! check_routes; then echo "경로 확인 실패. ./scripts/msa-local.sh logs backend-gateway 로 확인하세요." >&2; exit 1; fi
     cat <<EOF
@@ -215,6 +271,7 @@ EOF
     ;;
   check)
     ensure_env
+    echo "JWKS 확인:"; check_jwks
     echo "gateway 경로 확인:"; check_routes
     ;;
   status)
