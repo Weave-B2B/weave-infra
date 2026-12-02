@@ -197,6 +197,8 @@ docker exec weave-localstack awslocal sqs get-queue-attributes \
 
 화면에서 확인하는 순서: `start` → `frontend` → 브라우저에서 이메일로 회원가입(인증번호는 `code`) → 로그인 → 회사·프로젝트 만들기 → 변경 요청 등. 구글 로그인은 클라이언트 ID를 따로 넣지 않으면 안 되니 이메일 가입을 쓴다. 프론트는 `../weave-frontend`에 있어야 하고, 처음이면 `npm install`을 자동으로 한다.
 
+메일 발송과 Gmail 계정 연동은 `.env.msa`의 `MAIL_*`·`GMAIL_*` 값을 채워 켤 수 있다. 값을 비워 두면 메일은 로그로 확인하고 Gmail 연동 API는 비활성화된다.
+
 ### 구성
 
 | 서비스 | 컨테이너 | 빌드 | 호스트 포트(`.env.msa.example`) | 용도 |
