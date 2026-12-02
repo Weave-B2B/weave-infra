@@ -8,9 +8,12 @@ spec:
   revisionHistoryLimit: 5
   strategy:
     type: RollingUpdate
+    # 기존 Pod를 먼저 내리고 새 Pod를 띄운다. 노드(t3.medium 3대) 메모리 여유가 없어 새 Pod를 하나 더 띄우는 방식(maxSurge 1)은
+    # 서비스 4개가 동시에 배포될 때 Pending에 걸린다 (2026-12-02 확인). 배포 때마다 서비스별로 잠깐(기동 1~2분) 끊긴다
+    # 노드 여유가 생기면 maxSurge: 1, maxUnavailable: 0으로 되돌린다
     rollingUpdate:
-      maxSurge: 1
-      maxUnavailable: 0 # 새 Pod가 Ready가 된 뒤에 기존 Pod를 내린다
+      maxSurge: 0
+      maxUnavailable: 1
   selector:
     matchLabels:
       app.kubernetes.io/name: change-service
