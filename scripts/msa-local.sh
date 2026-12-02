@@ -9,7 +9,7 @@
 #   ./scripts/msa-local.sh logs [서비스]  로그 보기 (예: logs change-service)
 #   ./scripts/msa-local.sh accounts   서비스별 DB 계정·권한을 지금 데이터에 적용(계정 분리 전에 만든 데이터, 데이터 유지)
 #   ./scripts/msa-local.sh stop       끄기(데이터 유지)
-#   ./scripts/msa-local.sh reset      끄고 데이터까지 삭제
+#   ./scripts/msa-local.sh reset      끄고 서비스·벡터 DB·LocalStack 데이터까지 삭제
 #
 # 설정은 .env.msa (없으면 .env.msa.example을 복사해 만든다). 모놀리스용 .env는 읽지 않는다.
 set -euo pipefail
@@ -72,6 +72,16 @@ wait_postgres() {
   exit 1
 }
 
+wait_vector_db() {
+  local i
+  for i in $(seq 1 60); do
+    if docker exec weave-msa-vector-db pg_isready -U "${VECTOR_USER:-weave}" -d "${VECTOR_DB:-weave_vector}" >/dev/null 2>&1; then return 0; fi
+    sleep 2
+  done
+  echo "벡터 DB가 뜨지 않았습니다. ./scripts/msa-local.sh logs vector-db 로 확인하세요." >&2
+  exit 1
+}
+
 check_accounts() {
   # 계정 분리 전에 만든 데이터면 서비스가 접속하지 못하므로, 서비스를 띄우기 전에 알려 주고 멈춘다
   local n
@@ -88,7 +98,7 @@ check_accounts() {
 check_ports() {
   # 모놀리스 로컬 환경과 같은 포트를 쓰므로, 다른 프로그램이 이미 쓰고 있으면 무엇인지 알려 주고 멈춘다(이 스택 자신은 통과)
   local p name owner busy=0
-  for name in GATEWAY_PORT POSTGRES_PORT LOCALSTACK_PORT AI_AGENT_PORT IDENTITY_PORT PROJECT_PORT BILLING_PORT CHANGE_PORT; do
+  for name in GATEWAY_PORT POSTGRES_PORT VECTOR_PORT LOCALSTACK_PORT AI_AGENT_PORT IDENTITY_PORT PROJECT_PORT BILLING_PORT CHANGE_PORT; do
     p="${!name:-}"; [[ -z "$p" ]] && continue
     owner="$(docker ps --filter "publish=${p}" --format '{{.Names}}' 2>/dev/null | head -1 || true)"
     if [[ -n "$owner" ]]; then
@@ -152,6 +162,9 @@ case "$cmd" in
     dc up -d postgres >/dev/null 2>&1
     wait_postgres
     check_accounts
+    echo "분리 벡터 DB 준비..."
+    dc up -d vector-db >/dev/null 2>&1
+    wait_vector_db
     echo "이미지 빌드와 기동 중입니다(처음에는 몇 분 걸립니다)..."
     dc up -d --build
     wait_services
@@ -223,6 +236,7 @@ EOF
   reset)
     ensure_env
     dc down -v
+    echo "서비스 DB·분리 벡터 DB·LocalStack 볼륨을 삭제했습니다."
     ;;
   *)
     sed -n '2,14p' "$0" | sed 's/^# \{0,1\}//'
