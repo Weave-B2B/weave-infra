@@ -166,12 +166,14 @@ wait_services() {
   while :; do
     ready=0
     for s in $services; do
-      if docker logs "weave-msa-${s}" 2>&1 | grep -q "APPLICATION FAILED TO START"; then
+      # grep -q는 첫 일치에서 끝나 docker logs가 SIGPIPE로 실패하고 pipefail에서 못 찾은 것으로 판정되므로 끝까지 읽는다
+      if docker logs "weave-msa-${s}" 2>&1 | grep "APPLICATION FAILED TO START" >/dev/null; then
         echo; echo "${s}-service 기동 실패. 로그:" >&2
         docker logs "weave-msa-${s}" 2>&1 | tail -30 >&2
         exit 1
       fi
-      if docker logs "weave-msa-${s}" 2>&1 | grep -q "Started "; then ready=$((ready + 1)); fi
+      # grep -q는 첫 일치에서 끝나 docker logs가 SIGPIPE로 실패하고 pipefail에서 못 찾은 것으로 판정되므로 끝까지 읽는다
+      if docker logs "weave-msa-${s}" 2>&1 | grep "Started " >/dev/null; then ready=$((ready + 1)); fi
     done
     if [[ "$ready" -eq 4 ]]; then echo " 완료"; break; fi
     if (( SECONDS > deadline )); then echo; echo "10분 안에 서비스 4개가 뜨지 않았습니다. ./scripts/msa-local.sh status 와 logs 로 확인하세요." >&2; exit 1; fi
