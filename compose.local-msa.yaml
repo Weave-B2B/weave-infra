@@ -58,8 +58,12 @@ services:
       APP_JWT_RSA_KEY_ID: ${APP_JWT_RSA_KEY_ID:-}
       # 비우면 메일 대신 로그 출력. ./scripts/msa-local.sh code로 확인
       MAIL_HOST: ${MAIL_HOST:-}
+      MAIL_PORT: ${MAIL_PORT:-587}
       MAIL_USERNAME: ${MAIL_USERNAME:-}
       MAIL_PASSWORD: ${MAIL_PASSWORD:-}
+      MAIL_FROM: ${MAIL_FROM:-${MAIL_USERNAME:-}}
+      MAIL_FROM_NAME: ${MAIL_FROM_NAME:-Weave}
+      APP_WEB_BASE_URL: ${APP_WEB_BASE_URL:-http://localhost:5173}
       # 부르는 서비스: project
       PROJECT_SERVICE_BASE_URL: http://project-service:8083
     ports:
