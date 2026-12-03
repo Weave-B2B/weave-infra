@@ -54,12 +54,40 @@ managedNodeGroups:
     # 110이면 노드당 약 1Gi를 더 예약해 지금 Pod들이 올라가지 못하므로 필요한 만큼(약 39개 / 2대)만 잡는다
     maxPodsPerNode: 30
     privateNetworking: true
-    # AI 워커가 색인 때 메모리 2Gi를 요청해 2대로는 자리가 없어 3대로 늘렸다 (#65)
-    desiredCapacity: 3
+    # 일반용 2대. AI Pod(API 서버·워커)는 weave-ng-ai로 옮겼다 (#101)
+    # 2a·2c에 한 대씩 있어야 한다. Loki·Tempo·Grafana 저장소(EBS)는 2a, Prometheus 저장소는 2c에 있고
+    # coredns·metrics-server는 영역마다 1개씩 떠야 한다
+    # (이전: AI 워커의 메모리 2Gi 요청 때문에 2대 → 3대로 늘렸다 (#65))
+    desiredCapacity: 2
     minSize: 0
-    maxSize: 3 # 9to6 시간표(weave-start)도 3대로 올린다. 노드 그룹을 새로 만들면 시간표를 다시 등록한다
+    maxSize: 2 # 9to6 시간표(weave-start)도 2대로 올린다. 노드 그룹을 새로 만들면 시간표를 다시 등록한다
     volumeSize: 30
     volumeType: gp3
     disablePodIMDS: true
+    updateConfig:
+      maxUnavailable: 1
+
+  # AI 전용 1대 (#101). AI API 서버와 워커만 뜬다
+  # 워커가 메모리 2Gi를 예약해야 뜨는데, 일반 노드에 섞여 있으면 Pod 배치에 따라 2Gi 빈자리가 없는 날이 생긴다
+  # taint로 다른 Pod를 막고, AI Pod는 nodeSelector·tolerations로 이 노드에만 뜬다 (k8s/base/ai-agent)
+  # 노드마다 뜨는 기본 Pod(aws-node, kube-proxy, ebs-csi-node, eks-pod-identity-agent, node-exporter)는 모든 taint를 허용해 그대로 뜬다
+  # 노드 하나에 직접 taint를 붙이지 않는다. 9to6 시간표로 노드가 매일 바뀌면 사라진다
+  - name: weave-ng-ai
+    amiFamily: AmazonLinux2023
+    instanceType: t3.medium
+    maxPodsPerNode: 30
+    privateNetworking: true
+    desiredCapacity: 1
+    minSize: 0
+    maxSize: 1 # 9to6 시간표(weave-start)에 이 노드 그룹도 따로 등록한다
+    volumeSize: 30
+    volumeType: gp3
+    disablePodIMDS: true
+    labels:
+      weave.io/role: ai
+    taints:
+      - key: weave.io/role
+        value: ai
+        effect: NoSchedule
     updateConfig:
       maxUnavailable: 1
