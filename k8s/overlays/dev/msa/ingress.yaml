@@ -218,6 +218,13 @@ spec:
                 name: project-service
                 port:
                   name: http
+          - path: /api/v1/company/rate-card*
+            pathType: ImplementationSpecific
+            backend:
+              service:
+                name: project-service
+                port:
+                  name: http
 ---
 apiVersion: networking.k8s.io/v1
 kind: Ingress
