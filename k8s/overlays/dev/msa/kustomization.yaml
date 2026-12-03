@@ -20,8 +20,8 @@ resources:
   - secret-store.yaml
   - external-secret.yaml
   - network-policy.yaml
-  # 전환 1단계(데이터 이전 전)에는 외부 트래픽을 받지 않는다. 데이터 이전·검증이 끝나면 2단계 PR에서 주석을 푼다 (README.md)
-  # - ingress.yaml
+  # 전환 2단계: 데이터 이전·검증 후 외부 트래픽을 받는다. 모놀리스 Ingress(weave-dev-backend)는 수동으로 지운다 (README.md)
+  - ingress.yaml
 
 # 태그는 Image Updater가 ECR의 최신 dev-<SHA>로 바꿔 커밋한다 (argocd/image-updater.yaml)
 images:
