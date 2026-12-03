@@ -34,6 +34,16 @@ spec:
         seccompProfile:
           type: RuntimeDefault
         # runAsNonRoot는 쓰지 않는다 (이유는 backend deployment.yaml 참고)
+      # AI 전용 노드(노드 그룹 weave-ng-ai, eks/cluster.yaml)에만 뜬다 (#101)
+      # 메모리 2Gi 예약은 낮출 수 없어(색인 때 2Gi를 넘기도 함) 일반 노드에 남는 자리에 기대지 않고 전용 노드를 둔다
+      # 일반 노드 3대에 2Gi 빈자리가 없어 새 워커가 Pending된 적이 있다 (2026-12-03, MSA 서비스 4개 추가 뒤)
+      nodeSelector:
+        weave.io/role: ai
+      tolerations:
+        - key: weave.io/role
+          operator: Equal
+          value: ai
+          effect: NoSchedule
       containers:
         - name: worker
           image: weave-ai-agent # overlay의 images에서 ECR 주소와 태그로 바꾼다 (API 서버와 같은 이미지)

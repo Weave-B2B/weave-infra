@@ -25,6 +25,17 @@ spec:
         seccompProfile:
           type: RuntimeDefault
         # runAsNonRoot는 쓰지 않는다 (이유는 backend deployment.yaml 참고)
+      # AI 전용 노드(노드 그룹 weave-ng-ai, eks/cluster.yaml)에만 뜬다 (#101)
+      # 워커와 같은 노드에 둬서 일반 노드 2대의 메모리 여유를 남긴다. 예약 512Mi, 실제 사용 약 100Mi
+      # AI 노드에는 taint가 있어 tolerations가 있는 Pod만 올라간다
+      nodeSelector:
+        weave.io/role: ai
+      tolerations:
+        - key: weave.io/role
+          operator: Equal
+          value: ai
+          effect: NoSchedule
+      # AI 노드가 1대라 영역(AZ)을 나눌 수 없다. ScheduleAnyway라 배치를 막지는 않는다
       topologySpreadConstraints:
         - maxSkew: 1
           topologyKey: topology.kubernetes.io/zone
