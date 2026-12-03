@@ -27,13 +27,13 @@ resources:
 images:
   - name: identity-service
     newName: 054554729280.dkr.ecr.ap-northeast-2.amazonaws.com/weave-identity-service
-    newTag: dev-609d812
+    newTag: dev-8ce9543
   - name: project-service
     newName: 054554729280.dkr.ecr.ap-northeast-2.amazonaws.com/weave-project-service
-    newTag: dev-609d812
+    newTag: dev-8ce9543
   - name: billing-service
     newName: 054554729280.dkr.ecr.ap-northeast-2.amazonaws.com/weave-billing-service
-    newTag: dev-609d812
+    newTag: dev-8ce9543
   - name: change-service
     newName: 054554729280.dkr.ecr.ap-northeast-2.amazonaws.com/weave-change-service
     newTag: dev-5d91ab6
