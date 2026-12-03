@@ -1,4 +1,4 @@
-# 다른 서비스·내부 라우터·ALB(target-type ip)가 쓰는 주소: http://project-service:8080 (네임스페이스 밖에서는 project-service.<네임스페이스>)
+# 다른 서비스·ai-agent·ALB(target-type ip)가 쓰는 주소: http://project-service:8080 (네임스페이스 밖에서는 project-service.<네임스페이스>)
 apiVersion: v1
 kind: Service
 metadata:
