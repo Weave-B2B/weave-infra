@@ -12,9 +12,9 @@
   "id": null,
   "uid": "weave-overview-dev",
   "title": "Weave Overview · Dev",
-  "description": "상태 → 수집 연결 → 사용자 영향 → 자원 여유 → 상세 탐색 순서로 읽는 운영 종합 현황. 업무 성공률과 외부 사용자 관점의 합성 검사는 아직 포함하지 않습니다.",
+  "description": "MSA 4개 서비스·AI API·Worker·내부 라우터 준비 상태 → 수집 연결 → 서비스별 HTTP 지표 → 클러스터 자원 순서로 확인합니다.",
   "schemaVersion": 39,
-  "version": 1,
+  "version": 2,
   "timezone": "browser",
   "editable": true,
   "refresh": "",
@@ -90,8 +90,8 @@
       "panels": []
     },
     {
-      "id": 2,
-      "title": "백엔드 · 배포 Ready",
+      "id": 30,
+      "title": "identity-service · Ready",
       "description": "원하는 복제본 수가 1 이상이고 Available 복제본이 원하는 수 이상이면 준비됨입니다. API·업무 성공 여부는 아래 지표와 실제 호출로 확인합니다.",
       "type": "stat",
       "datasource": {
@@ -111,8 +111,8 @@
             "type": "prometheus",
             "uid": "${DS_PROMETHEUS}"
           },
-          "expr": "(max(kube_deployment_status_replicas_available{namespace=\"weave-dev-backend\",deployment=\"weave-backend\"}) >= bool max(kube_deployment_spec_replicas{namespace=\"weave-dev-backend\",deployment=\"weave-backend\"})) * (max(kube_deployment_spec_replicas{namespace=\"weave-dev-backend\",deployment=\"weave-backend\"}) > bool 0)",
-          "legendFormat": "{{namespace}}",
+          "expr": "(max(kube_deployment_status_replicas_available{namespace=\"weave-dev-msa\",deployment=\"identity-service\"}) >= bool max(kube_deployment_spec_replicas{namespace=\"weave-dev-msa\",deployment=\"identity-service\"})) * (max(kube_deployment_spec_replicas{namespace=\"weave-dev-msa\",deployment=\"identity-service\"}) > bool 0)",
+          "legendFormat": "identity-service",
           "range": false,
           "instant": true,
           "format": "time_series",
@@ -123,7 +123,7 @@
         "defaults": {
           "unit": "short",
           "min": 0,
-          "noValue": "미확인",
+          "noValue": "UNKNOWN",
           "color": {
             "mode": "thresholds"
           },
@@ -138,6 +138,16 @@
                 "1": {
                   "text": "READY",
                   "color": "green"
+                }
+              }
+            },
+            {
+              "type": "special",
+              "options": {
+                "match": "null+nan",
+                "result": {
+                  "text": "UNKNOWN",
+                  "color": "gray"
                 }
               }
             }
@@ -174,14 +184,14 @@
       "links": [
         {
           "title": "상세 보기",
-          "url": "/d/adsqf8w",
+          "url": "/d/adsqf8w?var-service=identity-service",
           "targetBlank": false
         }
       ]
     },
     {
-      "id": 3,
-      "title": "AI · 배포 Ready",
+      "id": 31,
+      "title": "project-service · Ready",
       "description": "원하는 복제본 수가 1 이상이고 Available 복제본이 원하는 수 이상이면 준비됨입니다. API·업무 성공 여부는 아래 지표와 실제 호출로 확인합니다.",
       "type": "stat",
       "datasource": {
@@ -201,8 +211,8 @@
             "type": "prometheus",
             "uid": "${DS_PROMETHEUS}"
           },
-          "expr": "(max(kube_deployment_status_replicas_available{namespace=\"weave-dev-ai-agent\",deployment=\"weave-ai-agent\"}) >= bool max(kube_deployment_spec_replicas{namespace=\"weave-dev-ai-agent\",deployment=\"weave-ai-agent\"})) * (max(kube_deployment_spec_replicas{namespace=\"weave-dev-ai-agent\",deployment=\"weave-ai-agent\"}) > bool 0)",
-          "legendFormat": "{{namespace}}",
+          "expr": "(max(kube_deployment_status_replicas_available{namespace=\"weave-dev-msa\",deployment=\"project-service\"}) >= bool max(kube_deployment_spec_replicas{namespace=\"weave-dev-msa\",deployment=\"project-service\"})) * (max(kube_deployment_spec_replicas{namespace=\"weave-dev-msa\",deployment=\"project-service\"}) > bool 0)",
+          "legendFormat": "project-service",
           "range": false,
           "instant": true,
           "format": "time_series",
@@ -213,7 +223,7 @@
         "defaults": {
           "unit": "short",
           "min": 0,
-          "noValue": "미확인",
+          "noValue": "UNKNOWN",
           "color": {
             "mode": "thresholds"
           },
@@ -228,6 +238,316 @@
                 "1": {
                   "text": "READY",
                   "color": "green"
+                }
+              }
+            },
+            {
+              "type": "special",
+              "options": {
+                "match": "null+nan",
+                "result": {
+                  "text": "UNKNOWN",
+                  "color": "gray"
+                }
+              }
+            }
+          ],
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              {
+                "color": "red",
+                "value": null
+              },
+              {
+                "color": "green",
+                "value": 1
+              }
+            ]
+          }
+        },
+        "overrides": []
+      },
+      "options": {
+        "reduceOptions": {
+          "values": false,
+          "calcs": [
+            "lastNotNull"
+          ],
+          "fields": ""
+        },
+        "colorMode": "background",
+        "graphMode": "none",
+        "textMode": "auto",
+        "orientation": "auto"
+      },
+      "links": [
+        {
+          "title": "상세 보기",
+          "url": "/d/adsqf8w?var-service=project-service",
+          "targetBlank": false
+        }
+      ]
+    },
+    {
+      "id": 32,
+      "title": "change-service · Ready",
+      "description": "원하는 복제본 수가 1 이상이고 Available 복제본이 원하는 수 이상이면 준비됨입니다. API·업무 성공 여부는 아래 지표와 실제 호출로 확인합니다.",
+      "type": "stat",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "${DS_PROMETHEUS}"
+      },
+      "gridPos": {
+        "x": 12,
+        "y": 1,
+        "w": 6,
+        "h": 4
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "${DS_PROMETHEUS}"
+          },
+          "expr": "(max(kube_deployment_status_replicas_available{namespace=\"weave-dev-msa\",deployment=\"change-service\"}) >= bool max(kube_deployment_spec_replicas{namespace=\"weave-dev-msa\",deployment=\"change-service\"})) * (max(kube_deployment_spec_replicas{namespace=\"weave-dev-msa\",deployment=\"change-service\"}) > bool 0)",
+          "legendFormat": "change-service",
+          "range": false,
+          "instant": true,
+          "format": "time_series",
+          "editorMode": "code"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "short",
+          "min": 0,
+          "noValue": "UNKNOWN",
+          "color": {
+            "mode": "thresholds"
+          },
+          "mappings": [
+            {
+              "type": "value",
+              "options": {
+                "0": {
+                  "text": "NOT READY",
+                  "color": "red"
+                },
+                "1": {
+                  "text": "READY",
+                  "color": "green"
+                }
+              }
+            },
+            {
+              "type": "special",
+              "options": {
+                "match": "null+nan",
+                "result": {
+                  "text": "UNKNOWN",
+                  "color": "gray"
+                }
+              }
+            }
+          ],
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              {
+                "color": "red",
+                "value": null
+              },
+              {
+                "color": "green",
+                "value": 1
+              }
+            ]
+          }
+        },
+        "overrides": []
+      },
+      "options": {
+        "reduceOptions": {
+          "values": false,
+          "calcs": [
+            "lastNotNull"
+          ],
+          "fields": ""
+        },
+        "colorMode": "background",
+        "graphMode": "none",
+        "textMode": "auto",
+        "orientation": "auto"
+      },
+      "links": [
+        {
+          "title": "상세 보기",
+          "url": "/d/adsqf8w?var-service=change-service",
+          "targetBlank": false
+        }
+      ]
+    },
+    {
+      "id": 33,
+      "title": "billing-service · Ready",
+      "description": "원하는 복제본 수가 1 이상이고 Available 복제본이 원하는 수 이상이면 준비됨입니다. API·업무 성공 여부는 아래 지표와 실제 호출로 확인합니다.",
+      "type": "stat",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "${DS_PROMETHEUS}"
+      },
+      "gridPos": {
+        "x": 18,
+        "y": 1,
+        "w": 6,
+        "h": 4
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "${DS_PROMETHEUS}"
+          },
+          "expr": "(max(kube_deployment_status_replicas_available{namespace=\"weave-dev-msa\",deployment=\"billing-service\"}) >= bool max(kube_deployment_spec_replicas{namespace=\"weave-dev-msa\",deployment=\"billing-service\"})) * (max(kube_deployment_spec_replicas{namespace=\"weave-dev-msa\",deployment=\"billing-service\"}) > bool 0)",
+          "legendFormat": "billing-service",
+          "range": false,
+          "instant": true,
+          "format": "time_series",
+          "editorMode": "code"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "short",
+          "min": 0,
+          "noValue": "UNKNOWN",
+          "color": {
+            "mode": "thresholds"
+          },
+          "mappings": [
+            {
+              "type": "value",
+              "options": {
+                "0": {
+                  "text": "NOT READY",
+                  "color": "red"
+                },
+                "1": {
+                  "text": "READY",
+                  "color": "green"
+                }
+              }
+            },
+            {
+              "type": "special",
+              "options": {
+                "match": "null+nan",
+                "result": {
+                  "text": "UNKNOWN",
+                  "color": "gray"
+                }
+              }
+            }
+          ],
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              {
+                "color": "red",
+                "value": null
+              },
+              {
+                "color": "green",
+                "value": 1
+              }
+            ]
+          }
+        },
+        "overrides": []
+      },
+      "options": {
+        "reduceOptions": {
+          "values": false,
+          "calcs": [
+            "lastNotNull"
+          ],
+          "fields": ""
+        },
+        "colorMode": "background",
+        "graphMode": "none",
+        "textMode": "auto",
+        "orientation": "auto"
+      },
+      "links": [
+        {
+          "title": "상세 보기",
+          "url": "/d/adsqf8w?var-service=billing-service",
+          "targetBlank": false
+        }
+      ]
+    },
+    {
+      "id": 34,
+      "title": "AI API · Ready",
+      "description": "원하는 복제본 수가 1 이상이고 Available 복제본이 원하는 수 이상이면 준비됨입니다. API·업무 성공 여부는 아래 지표와 실제 호출로 확인합니다.",
+      "type": "stat",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "${DS_PROMETHEUS}"
+      },
+      "gridPos": {
+        "x": 0,
+        "y": 5,
+        "w": 8,
+        "h": 4
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "${DS_PROMETHEUS}"
+          },
+          "expr": "(max(kube_deployment_status_replicas_available{namespace=\"weave-dev-ai-agent\",deployment=\"weave-ai-agent\"}) >= bool max(kube_deployment_spec_replicas{namespace=\"weave-dev-ai-agent\",deployment=\"weave-ai-agent\"})) * (max(kube_deployment_spec_replicas{namespace=\"weave-dev-ai-agent\",deployment=\"weave-ai-agent\"}) > bool 0)",
+          "legendFormat": "weave-ai-agent",
+          "range": false,
+          "instant": true,
+          "format": "time_series",
+          "editorMode": "code"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "short",
+          "min": 0,
+          "noValue": "UNKNOWN",
+          "color": {
+            "mode": "thresholds"
+          },
+          "mappings": [
+            {
+              "type": "value",
+              "options": {
+                "0": {
+                  "text": "NOT READY",
+                  "color": "red"
+                },
+                "1": {
+                  "text": "READY",
+                  "color": "green"
+                }
+              }
+            },
+            {
+              "type": "special",
+              "options": {
+                "match": "null+nan",
+                "result": {
+                  "text": "UNKNOWN",
+                  "color": "gray"
                 }
               }
             }
@@ -270,18 +590,18 @@
       ]
     },
     {
-      "id": 4,
-      "title": "Ready 노드 수",
-      "description": "현재 Ready 노드 수입니다. 기대 노드 수를 고정하지 않았으므로 이 카드만으로 전체 노드 정상 여부를 판정하지 않습니다.",
+      "id": 35,
+      "title": "AI Worker · Ready",
+      "description": "원하는 복제본 수가 1 이상이고 Available 복제본이 원하는 수 이상이면 준비됨입니다. API·업무 성공 여부는 아래 지표와 실제 호출로 확인합니다.",
       "type": "stat",
       "datasource": {
         "type": "prometheus",
         "uid": "${DS_PROMETHEUS}"
       },
       "gridPos": {
-        "x": 12,
-        "y": 1,
-        "w": 6,
+        "x": 8,
+        "y": 5,
+        "w": 8,
         "h": 4
       },
       "targets": [
@@ -291,8 +611,8 @@
             "type": "prometheus",
             "uid": "${DS_PROMETHEUS}"
           },
-          "expr": "sum(kube_node_status_condition{condition=\"Ready\",status=\"true\"})",
-          "legendFormat": "{{namespace}}",
+          "expr": "(max(kube_deployment_status_replicas_available{namespace=\"weave-dev-ai-agent\",deployment=\"weave-ai-agent-worker\"}) >= bool max(kube_deployment_spec_replicas{namespace=\"weave-dev-ai-agent\",deployment=\"weave-ai-agent-worker\"})) * (max(kube_deployment_spec_replicas{namespace=\"weave-dev-ai-agent\",deployment=\"weave-ai-agent-worker\"}) > bool 0)",
+          "legendFormat": "weave-ai-agent-worker",
           "range": false,
           "instant": true,
           "format": "time_series",
@@ -303,9 +623,47 @@
         "defaults": {
           "unit": "short",
           "min": 0,
-          "noValue": "미확인",
+          "noValue": "UNKNOWN",
           "color": {
-            "mode": "palette-classic"
+            "mode": "thresholds"
+          },
+          "mappings": [
+            {
+              "type": "value",
+              "options": {
+                "0": {
+                  "text": "NOT READY",
+                  "color": "red"
+                },
+                "1": {
+                  "text": "READY",
+                  "color": "green"
+                }
+              }
+            },
+            {
+              "type": "special",
+              "options": {
+                "match": "null+nan",
+                "result": {
+                  "text": "UNKNOWN",
+                  "color": "gray"
+                }
+              }
+            }
+          ],
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              {
+                "color": "red",
+                "value": null
+              },
+              {
+                "color": "green",
+                "value": 1
+              }
+            ]
           }
         },
         "overrides": []
@@ -318,7 +676,7 @@
           ],
           "fields": ""
         },
-        "colorMode": "value",
+        "colorMode": "background",
         "graphMode": "none",
         "textMode": "auto",
         "orientation": "auto"
@@ -326,7 +684,7 @@
       "links": [
         {
           "title": "상세 보기",
-          "url": "/d/weave-infra-dev",
+          "url": "/d/adl28l4",
           "targetBlank": false
         }
       ]
@@ -341,9 +699,9 @@
         "uid": "${DS_PROMETHEUS}"
       },
       "gridPos": {
-        "x": 18,
-        "y": 1,
-        "w": 6,
+        "x": 16,
+        "y": 5,
+        "w": 8,
         "h": 4
       },
       "targets": [
@@ -365,10 +723,22 @@
         "defaults": {
           "unit": "short",
           "min": 0,
-          "noValue": "미확인",
+          "noValue": "UNKNOWN",
           "color": {
             "mode": "palette-classic"
-          }
+          },
+          "mappings": [
+            {
+              "type": "special",
+              "options": {
+                "match": "null+nan",
+                "result": {
+                  "text": "UNKNOWN",
+                  "color": "gray"
+                }
+              }
+            }
+          ]
         },
         "overrides": []
       },
@@ -400,7 +770,7 @@
       "collapsed": false,
       "gridPos": {
         "x": 0,
-        "y": 5,
+        "y": 9,
         "w": 24,
         "h": 1
       },
@@ -408,8 +778,8 @@
     },
     {
       "id": 7,
-      "title": "백엔드 메트릭 수집",
-      "description": "모든 발견된 앱 타깃에서 메트릭을 수집하면 1입니다. 업무 기능 정상 여부를 뜻하지 않습니다. 타깃 자체가 사라지면 미확인입니다.",
+      "title": "MSA 서비스별 메트릭 수집",
+      "description": "서비스별로 수집에 성공한 타깃이 하나 이상이면 UP입니다. 발견된 타깃이 모두 실패하면 DOWN, 타깃이 없으면 UNKNOWN입니다.",
       "type": "stat",
       "datasource": {
         "type": "prometheus",
@@ -417,8 +787,8 @@
       },
       "gridPos": {
         "x": 0,
-        "y": 6,
-        "w": 6,
+        "y": 10,
+        "w": 12,
         "h": 3
       },
       "targets": [
@@ -428,8 +798,47 @@
             "type": "prometheus",
             "uid": "${DS_PROMETHEUS}"
           },
-          "expr": "min(up{application=\"weave-backend\",environment=\"dev\"})",
-          "legendFormat": "{{namespace}}",
+          "expr": "max(up{application=\"identity-service\",namespace=\"weave-dev-msa\",environment=\"dev\"})",
+          "legendFormat": "identity-service",
+          "range": false,
+          "instant": true,
+          "format": "time_series",
+          "editorMode": "code"
+        },
+        {
+          "refId": "B",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "${DS_PROMETHEUS}"
+          },
+          "expr": "max(up{application=\"project-service\",namespace=\"weave-dev-msa\",environment=\"dev\"})",
+          "legendFormat": "project-service",
+          "range": false,
+          "instant": true,
+          "format": "time_series",
+          "editorMode": "code"
+        },
+        {
+          "refId": "C",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "${DS_PROMETHEUS}"
+          },
+          "expr": "max(up{application=\"change-service\",namespace=\"weave-dev-msa\",environment=\"dev\"})",
+          "legendFormat": "change-service",
+          "range": false,
+          "instant": true,
+          "format": "time_series",
+          "editorMode": "code"
+        },
+        {
+          "refId": "D",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "${DS_PROMETHEUS}"
+          },
+          "expr": "max(up{application=\"billing-service\",namespace=\"weave-dev-msa\",environment=\"dev\"})",
+          "legendFormat": "billing-service",
           "range": false,
           "instant": true,
           "format": "time_series",
@@ -440,7 +849,7 @@
         "defaults": {
           "unit": "short",
           "min": 0,
-          "noValue": "미확인",
+          "noValue": "UNKNOWN",
           "color": {
             "mode": "thresholds"
           },
@@ -455,6 +864,16 @@
                 "1": {
                   "text": "UP",
                   "color": "green"
+                }
+              }
+            },
+            {
+              "type": "special",
+              "options": {
+                "match": "null+nan",
+                "result": {
+                  "text": "UNKNOWN",
+                  "color": "gray"
                 }
               }
             }
@@ -499,9 +918,9 @@
         "uid": "${DS_PROMETHEUS}"
       },
       "gridPos": {
-        "x": 6,
-        "y": 6,
-        "w": 6,
+        "x": 12,
+        "y": 10,
+        "w": 4,
         "h": 3
       },
       "targets": [
@@ -523,7 +942,7 @@
         "defaults": {
           "unit": "short",
           "min": 0,
-          "noValue": "미확인",
+          "noValue": "UNKNOWN",
           "color": {
             "mode": "thresholds"
           },
@@ -538,6 +957,16 @@
                 "1": {
                   "text": "UP",
                   "color": "green"
+                }
+              }
+            },
+            {
+              "type": "special",
+              "options": {
+                "match": "null+nan",
+                "result": {
+                  "text": "UNKNOWN",
+                  "color": "gray"
                 }
               }
             }
@@ -582,9 +1011,9 @@
         "uid": "${DS_PROMETHEUS}"
       },
       "gridPos": {
-        "x": 12,
-        "y": 6,
-        "w": 6,
+        "x": 16,
+        "y": 10,
+        "w": 4,
         "h": 3
       },
       "targets": [
@@ -606,10 +1035,22 @@
         "defaults": {
           "unit": "short",
           "min": 0,
-          "noValue": "미확인",
+          "noValue": "UNKNOWN",
           "color": {
             "mode": "palette-classic"
-          }
+          },
+          "mappings": [
+            {
+              "type": "special",
+              "options": {
+                "match": "null+nan",
+                "result": {
+                  "text": "UNKNOWN",
+                  "color": "gray"
+                }
+              }
+            }
+          ]
         },
         "overrides": []
       },
@@ -644,9 +1085,9 @@
         "uid": "${DS_PROMETHEUS}"
       },
       "gridPos": {
-        "x": 18,
-        "y": 6,
-        "w": 6,
+        "x": 20,
+        "y": 10,
+        "w": 4,
         "h": 3
       },
       "targets": [
@@ -668,10 +1109,22 @@
         "defaults": {
           "unit": "short",
           "min": 0,
-          "noValue": "미확인",
+          "noValue": "UNKNOWN",
           "color": {
             "mode": "palette-classic"
-          }
+          },
+          "mappings": [
+            {
+              "type": "special",
+              "options": {
+                "match": "null+nan",
+                "result": {
+                  "text": "UNKNOWN",
+                  "color": "gray"
+                }
+              }
+            }
+          ]
         },
         "overrides": []
       },
@@ -703,7 +1156,7 @@
       "collapsed": false,
       "gridPos": {
         "x": 0,
-        "y": 9,
+        "y": 13,
         "w": 24,
         "h": 1
       },
@@ -711,8 +1164,8 @@
     },
     {
       "id": 12,
-      "title": "백엔드 요청량 · 분당 환산",
-      "description": "최근 rate 구간의 초당 평균을 분당으로 환산합니다. 선택 기간 전체 요청 수는 아닙니다. 요청 시계열이 아직 없으면 미확인입니다.",
+      "title": "MSA 서비스별 요청량 · 분당 환산",
+      "description": "서비스별 HTTP 서버 요청 지표입니다. 내부 서비스 간 호출도 포함되므로 외부 사용자 요청 수와 다를 수 있습니다.",
       "type": "timeseries",
       "datasource": {
         "type": "prometheus",
@@ -720,7 +1173,7 @@
       },
       "gridPos": {
         "x": 0,
-        "y": 10,
+        "y": 14,
         "w": 12,
         "h": 7
       },
@@ -731,8 +1184,8 @@
             "type": "prometheus",
             "uid": "${DS_PROMETHEUS}"
           },
-          "expr": "60 * sum(rate(http_server_requests_seconds_count{application=\"weave-backend\",environment=\"dev\",uri!~\"/livez|/readyz|/actuator.*\"}[$__rate_interval]))",
-          "legendFormat": "백엔드 · req/min",
+          "expr": "60 * sum by (application) (rate(http_server_requests_seconds_count{application=~\"(identity|project|change|billing)-service\",namespace=\"weave-dev-msa\",environment=\"dev\",uri!~\"/livez|/readyz|/actuator.*\"}[5m]))",
+          "legendFormat": "{{application}}",
           "range": true,
           "instant": false,
           "format": "time_series",
@@ -743,7 +1196,7 @@
         "defaults": {
           "unit": "short",
           "min": 0,
-          "noValue": "미확인",
+          "noValue": "UNKNOWN",
           "color": {
             "mode": "palette-classic"
           },
@@ -753,142 +1206,19 @@
             "fillOpacity": 0,
             "showPoints": "auto",
             "spanNulls": false
-          }
-        },
-        "overrides": []
-      },
-      "options": {
-        "legend": {
-          "displayMode": "list",
-          "placement": "bottom",
-          "showLegend": true
-        },
-        "tooltip": {
-          "mode": "multi",
-          "sort": "none"
-        }
-      },
-      "links": [
-        {
-          "title": "상세 보기",
-          "url": "/d/adsqf8w",
-          "targetBlank": false
-        }
-      ]
-    },
-    {
-      "id": 13,
-      "title": "백엔드 서버 오류율 · 5xx",
-      "description": "요청 대비 HTTP 5xx 비율입니다. 4xx는 제외합니다. 무요청 구간은 0% 정상으로 채우지 않습니다.",
-      "type": "timeseries",
-      "datasource": {
-        "type": "prometheus",
-        "uid": "${DS_PROMETHEUS}"
-      },
-      "gridPos": {
-        "x": 0,
-        "y": 17,
-        "w": 12,
-        "h": 7
-      },
-      "targets": [
-        {
-          "refId": "A",
-          "datasource": {
-            "type": "prometheus",
-            "uid": "${DS_PROMETHEUS}"
           },
-          "expr": "100 * ((sum(rate(http_server_requests_seconds_count{application=\"weave-backend\",environment=\"dev\",uri!~\"/livez|/readyz|/actuator.*\",status=~\"5..\"}[$__rate_interval]))) or (0 * (sum(rate(http_server_requests_seconds_count{application=\"weave-backend\",environment=\"dev\",uri!~\"/livez|/readyz|/actuator.*\"}[$__rate_interval]))))) / (sum(rate(http_server_requests_seconds_count{application=\"weave-backend\",environment=\"dev\",uri!~\"/livez|/readyz|/actuator.*\"}[$__rate_interval])))",
-          "legendFormat": "백엔드 · 5xx",
-          "range": true,
-          "instant": false,
-          "format": "time_series",
-          "editorMode": "code"
-        }
-      ],
-      "fieldConfig": {
-        "defaults": {
-          "unit": "percent",
-          "min": 0,
-          "noValue": "미확인",
-          "color": {
-            "mode": "palette-classic"
-          },
-          "max": 100,
-          "custom": {
-            "drawStyle": "line",
-            "lineWidth": 2,
-            "fillOpacity": 0,
-            "showPoints": "auto",
-            "spanNulls": false
-          }
-        },
-        "overrides": []
-      },
-      "options": {
-        "legend": {
-          "displayMode": "list",
-          "placement": "bottom",
-          "showLegend": true
-        },
-        "tooltip": {
-          "mode": "multi",
-          "sort": "none"
-        }
-      },
-      "links": [
-        {
-          "title": "상세 보기",
-          "url": "/d/adsqf8w",
-          "targetBlank": false
-        }
-      ]
-    },
-    {
-      "id": 14,
-      "title": "백엔드 평균 응답 시간",
-      "description": "요청별 전체 HTTP 응답 시간의 평균입니다. 무요청 구간은 빈 구간입니다. AI 모델 호출 시간 자체나 비동기 분석 작업 전체 완료 시간을 뜻하지 않습니다.",
-      "type": "timeseries",
-      "datasource": {
-        "type": "prometheus",
-        "uid": "${DS_PROMETHEUS}"
-      },
-      "gridPos": {
-        "x": 0,
-        "y": 24,
-        "w": 12,
-        "h": 7
-      },
-      "targets": [
-        {
-          "refId": "A",
-          "datasource": {
-            "type": "prometheus",
-            "uid": "${DS_PROMETHEUS}"
-          },
-          "expr": "1000 * sum(rate(http_server_requests_seconds_sum{application=\"weave-backend\",environment=\"dev\",uri!~\"/livez|/readyz|/actuator.*\"}[$__rate_interval])) / sum(rate(http_server_requests_seconds_count{application=\"weave-backend\",environment=\"dev\",uri!~\"/livez|/readyz|/actuator.*\"}[$__rate_interval]))",
-          "legendFormat": "백엔드",
-          "range": true,
-          "instant": false,
-          "format": "time_series",
-          "editorMode": "code"
-        }
-      ],
-      "fieldConfig": {
-        "defaults": {
-          "unit": "ms",
-          "min": 0,
-          "noValue": "미확인",
-          "color": {
-            "mode": "palette-classic"
-          },
-          "custom": {
-            "drawStyle": "line",
-            "lineWidth": 2,
-            "fillOpacity": 0,
-            "showPoints": "auto",
-            "spanNulls": false
-          }
+          "mappings": [
+            {
+              "type": "special",
+              "options": {
+                "match": "null+nan",
+                "result": {
+                  "text": "UNKNOWN",
+                  "color": "gray"
+                }
+              }
+            }
+          ]
         },
         "overrides": []
       },
@@ -922,7 +1252,7 @@
       },
       "gridPos": {
         "x": 12,
-        "y": 10,
+        "y": 14,
         "w": 12,
         "h": 7
       },
@@ -933,7 +1263,7 @@
             "type": "prometheus",
             "uid": "${DS_PROMETHEUS}"
           },
-          "expr": "60 * sum(rate(http_requests_total{application=\"weave-ai\",environment=\"dev\",handler!~\"/health|/metrics\"}[$__rate_interval]))",
+          "expr": "60 * sum(rate(http_requests_total{application=\"weave-ai\",environment=\"dev\",handler!~\"/health|/metrics\"}[5m]))",
           "legendFormat": "AI · req/min",
           "range": true,
           "instant": false,
@@ -945,7 +1275,7 @@
         "defaults": {
           "unit": "short",
           "min": 0,
-          "noValue": "미확인",
+          "noValue": "UNKNOWN",
           "color": {
             "mode": "palette-classic"
           },
@@ -955,7 +1285,19 @@
             "fillOpacity": 0,
             "showPoints": "auto",
             "spanNulls": false
-          }
+          },
+          "mappings": [
+            {
+              "type": "special",
+              "options": {
+                "match": "null+nan",
+                "result": {
+                  "text": "UNKNOWN",
+                  "color": "gray"
+                }
+              }
+            }
+          ]
         },
         "overrides": []
       },
@@ -974,6 +1316,86 @@
         {
           "title": "상세 보기",
           "url": "/d/adl28l4",
+          "targetBlank": false
+        }
+      ]
+    },
+    {
+      "id": 13,
+      "title": "MSA 서비스별 서버 오류율 · 5xx",
+      "description": "서비스별 HTTP 서버 요청 지표입니다. 내부 서비스 간 호출도 포함되므로 외부 사용자 요청 수와 다를 수 있습니다.",
+      "type": "timeseries",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "${DS_PROMETHEUS}"
+      },
+      "gridPos": {
+        "x": 0,
+        "y": 21,
+        "w": 12,
+        "h": 7
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "${DS_PROMETHEUS}"
+          },
+          "expr": "100 * ((sum by (application) (rate(http_server_requests_seconds_count{application=~\"(identity|project|change|billing)-service\",namespace=\"weave-dev-msa\",environment=\"dev\",uri!~\"/livez|/readyz|/actuator.*\",status=~\"5..\"}[5m]))) or (0 * (sum by (application) (rate(http_server_requests_seconds_count{application=~\"(identity|project|change|billing)-service\",namespace=\"weave-dev-msa\",environment=\"dev\",uri!~\"/livez|/readyz|/actuator.*\"}[5m]))))) / (sum by (application) (rate(http_server_requests_seconds_count{application=~\"(identity|project|change|billing)-service\",namespace=\"weave-dev-msa\",environment=\"dev\",uri!~\"/livez|/readyz|/actuator.*\"}[5m])))",
+          "legendFormat": "{{application}}",
+          "range": true,
+          "instant": false,
+          "format": "time_series",
+          "editorMode": "code"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "percent",
+          "min": 0,
+          "noValue": "UNKNOWN",
+          "color": {
+            "mode": "palette-classic"
+          },
+          "max": 100,
+          "custom": {
+            "drawStyle": "line",
+            "lineWidth": 2,
+            "fillOpacity": 0,
+            "showPoints": "auto",
+            "spanNulls": false
+          },
+          "mappings": [
+            {
+              "type": "special",
+              "options": {
+                "match": "null+nan",
+                "result": {
+                  "text": "UNKNOWN",
+                  "color": "gray"
+                }
+              }
+            }
+          ]
+        },
+        "overrides": []
+      },
+      "options": {
+        "legend": {
+          "displayMode": "list",
+          "placement": "bottom",
+          "showLegend": true
+        },
+        "tooltip": {
+          "mode": "multi",
+          "sort": "none"
+        }
+      },
+      "links": [
+        {
+          "title": "상세 보기",
+          "url": "/d/adsqf8w",
           "targetBlank": false
         }
       ]
@@ -989,7 +1411,7 @@
       },
       "gridPos": {
         "x": 12,
-        "y": 17,
+        "y": 21,
         "w": 12,
         "h": 7
       },
@@ -1000,7 +1422,7 @@
             "type": "prometheus",
             "uid": "${DS_PROMETHEUS}"
           },
-          "expr": "100 * ((sum(rate(http_requests_total{application=\"weave-ai\",environment=\"dev\",handler!~\"/health|/metrics\",status=~\"5..\"}[$__rate_interval]))) or (0 * (sum(rate(http_requests_total{application=\"weave-ai\",environment=\"dev\",handler!~\"/health|/metrics\"}[$__rate_interval]))))) / (sum(rate(http_requests_total{application=\"weave-ai\",environment=\"dev\",handler!~\"/health|/metrics\"}[$__rate_interval])))",
+          "expr": "100 * ((sum(rate(http_requests_total{application=\"weave-ai\",environment=\"dev\",handler!~\"/health|/metrics\",status=~\"5..\"}[5m]))) or (0 * (sum(rate(http_requests_total{application=\"weave-ai\",environment=\"dev\",handler!~\"/health|/metrics\"}[5m]))))) / (sum(rate(http_requests_total{application=\"weave-ai\",environment=\"dev\",handler!~\"/health|/metrics\"}[5m])))",
           "legendFormat": "AI · 5xx",
           "range": true,
           "instant": false,
@@ -1012,7 +1434,7 @@
         "defaults": {
           "unit": "percent",
           "min": 0,
-          "noValue": "미확인",
+          "noValue": "UNKNOWN",
           "color": {
             "mode": "palette-classic"
           },
@@ -1023,7 +1445,19 @@
             "fillOpacity": 0,
             "showPoints": "auto",
             "spanNulls": false
-          }
+          },
+          "mappings": [
+            {
+              "type": "special",
+              "options": {
+                "match": "null+nan",
+                "result": {
+                  "text": "UNKNOWN",
+                  "color": "gray"
+                }
+              }
+            }
+          ]
         },
         "overrides": []
       },
@@ -1047,17 +1481,17 @@
       ]
     },
     {
-      "id": 17,
-      "title": "AI 평균 응답 시간",
-      "description": "요청별 전체 HTTP 응답 시간의 평균입니다. 무요청 구간은 빈 구간입니다. AI 모델 호출 시간 자체나 비동기 분석 작업 전체 완료 시간을 뜻하지 않습니다.",
+      "id": 14,
+      "title": "MSA 서비스별 평균 응답 시간",
+      "description": "서비스별 HTTP 서버 요청 지표입니다. 내부 서비스 간 호출도 포함되므로 외부 사용자 요청 수와 다를 수 있습니다.",
       "type": "timeseries",
       "datasource": {
         "type": "prometheus",
         "uid": "${DS_PROMETHEUS}"
       },
       "gridPos": {
-        "x": 12,
-        "y": 24,
+        "x": 0,
+        "y": 28,
         "w": 12,
         "h": 7
       },
@@ -1068,7 +1502,86 @@
             "type": "prometheus",
             "uid": "${DS_PROMETHEUS}"
           },
-          "expr": "1000 * sum(rate(http_request_duration_seconds_sum{application=\"weave-ai\",environment=\"dev\",handler!~\"/health|/metrics\"}[$__rate_interval])) / sum(rate(http_request_duration_seconds_count{application=\"weave-ai\",environment=\"dev\",handler!~\"/health|/metrics\"}[$__rate_interval]))",
+          "expr": "1000 * sum by (application) (rate(http_server_requests_seconds_sum{application=~\"(identity|project|change|billing)-service\",namespace=\"weave-dev-msa\",environment=\"dev\",uri!~\"/livez|/readyz|/actuator.*\"}[5m])) / sum by (application) (rate(http_server_requests_seconds_count{application=~\"(identity|project|change|billing)-service\",namespace=\"weave-dev-msa\",environment=\"dev\",uri!~\"/livez|/readyz|/actuator.*\"}[5m]))",
+          "legendFormat": "{{application}}",
+          "range": true,
+          "instant": false,
+          "format": "time_series",
+          "editorMode": "code"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "ms",
+          "min": 0,
+          "noValue": "UNKNOWN",
+          "color": {
+            "mode": "palette-classic"
+          },
+          "custom": {
+            "drawStyle": "line",
+            "lineWidth": 2,
+            "fillOpacity": 0,
+            "showPoints": "auto",
+            "spanNulls": false
+          },
+          "mappings": [
+            {
+              "type": "special",
+              "options": {
+                "match": "null+nan",
+                "result": {
+                  "text": "UNKNOWN",
+                  "color": "gray"
+                }
+              }
+            }
+          ]
+        },
+        "overrides": []
+      },
+      "options": {
+        "legend": {
+          "displayMode": "list",
+          "placement": "bottom",
+          "showLegend": true
+        },
+        "tooltip": {
+          "mode": "multi",
+          "sort": "none"
+        }
+      },
+      "links": [
+        {
+          "title": "상세 보기",
+          "url": "/d/adsqf8w",
+          "targetBlank": false
+        }
+      ]
+    },
+    {
+      "id": 17,
+      "title": "AI 평균 응답 시간",
+      "description": "요청별 전체 HTTP 응답 시간의 평균입니다. 무요청 구간은 빈 구간입니다. AI 모델 호출 시간 자체나 비동기 분석 작업 전체 완료 시간을 뜻하지 않습니다.",
+      "type": "timeseries",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "${DS_PROMETHEUS}"
+      },
+      "gridPos": {
+        "x": 12,
+        "y": 28,
+        "w": 12,
+        "h": 7
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "${DS_PROMETHEUS}"
+          },
+          "expr": "1000 * sum(rate(http_request_duration_seconds_sum{application=\"weave-ai\",environment=\"dev\",handler!~\"/health|/metrics\"}[5m])) / sum(rate(http_request_duration_seconds_count{application=\"weave-ai\",environment=\"dev\",handler!~\"/health|/metrics\"}[5m]))",
           "legendFormat": "AI",
           "range": true,
           "instant": false,
@@ -1080,7 +1593,7 @@
         "defaults": {
           "unit": "ms",
           "min": 0,
-          "noValue": "미확인",
+          "noValue": "UNKNOWN",
           "color": {
             "mode": "palette-classic"
           },
@@ -1090,7 +1603,19 @@
             "fillOpacity": 0,
             "showPoints": "auto",
             "spanNulls": false
-          }
+          },
+          "mappings": [
+            {
+              "type": "special",
+              "options": {
+                "match": "null+nan",
+                "result": {
+                  "text": "UNKNOWN",
+                  "color": "gray"
+                }
+              }
+            }
+          ]
         },
         "overrides": []
       },
@@ -1120,7 +1645,7 @@
       "collapsed": false,
       "gridPos": {
         "x": 0,
-        "y": 31,
+        "y": 35,
         "w": 24,
         "h": 1
       },
@@ -1137,7 +1662,7 @@
       },
       "gridPos": {
         "x": 0,
-        "y": 32,
+        "y": 36,
         "w": 8,
         "h": 6
       },
@@ -1160,7 +1685,7 @@
         "defaults": {
           "unit": "percent",
           "min": 0,
-          "noValue": "미확인",
+          "noValue": "UNKNOWN",
           "color": {
             "mode": "thresholds"
           },
@@ -1181,7 +1706,19 @@
                 "value": 95
               }
             ]
-          }
+          },
+          "mappings": [
+            {
+              "type": "special",
+              "options": {
+                "match": "null+nan",
+                "result": {
+                  "text": "UNKNOWN",
+                  "color": "gray"
+                }
+              }
+            }
+          ]
         },
         "overrides": []
       },
@@ -1216,7 +1753,7 @@
       },
       "gridPos": {
         "x": 8,
-        "y": 32,
+        "y": 36,
         "w": 8,
         "h": 6
       },
@@ -1239,7 +1776,7 @@
         "defaults": {
           "unit": "percent",
           "min": 0,
-          "noValue": "미확인",
+          "noValue": "UNKNOWN",
           "color": {
             "mode": "thresholds"
           },
@@ -1260,7 +1797,19 @@
                 "value": 95
               }
             ]
-          }
+          },
+          "mappings": [
+            {
+              "type": "special",
+              "options": {
+                "match": "null+nan",
+                "result": {
+                  "text": "UNKNOWN",
+                  "color": "gray"
+                }
+              }
+            }
+          ]
         },
         "overrides": []
       },
@@ -1295,7 +1844,7 @@
       },
       "gridPos": {
         "x": 16,
-        "y": 32,
+        "y": 36,
         "w": 8,
         "h": 6
       },
@@ -1318,7 +1867,7 @@
         "defaults": {
           "unit": "percent",
           "min": 0,
-          "noValue": "미확인",
+          "noValue": "UNKNOWN",
           "color": {
             "mode": "thresholds"
           },
@@ -1339,7 +1888,19 @@
                 "value": 95
               }
             ]
-          }
+          },
+          "mappings": [
+            {
+              "type": "special",
+              "options": {
+                "match": "null+nan",
+                "result": {
+                  "text": "UNKNOWN",
+                  "color": "gray"
+                }
+              }
+            }
+          ]
         },
         "overrides": []
       },
@@ -1362,34 +1923,6 @@
           "targetBlank": false
         }
       ]
-    },
-    {
-      "id": 22,
-      "type": "row",
-      "title": "5 · 원인 탐색 — 상세 화면으로 이동",
-      "collapsed": false,
-      "gridPos": {
-        "x": 0,
-        "y": 38,
-        "w": 24,
-        "h": 1
-      },
-      "panels": []
-    },
-    {
-      "id": 23,
-      "type": "text",
-      "title": "다음으로 볼 화면",
-      "gridPos": {
-        "x": 0,
-        "y": 39,
-        "w": 24,
-        "h": 4
-      },
-      "options": {
-        "mode": "markdown",
-        "content": "[백엔드 상세](/d/adsqf8w) | [AI 상세](/d/adl28l4) | [인프라 상세](/d/weave-infra-dev) | [앱 로그](/d/weave-app-logs-dev) | [Bedrock](/d/weave-bedrock-dev)\n\n**백엔드·AI 이상:** API 지표 → 로그 → Tempo trace 순서로 확인합니다. **배치·자원 이상:** 인프라 상세에서 노드·Pod·RDS·PVC를 확인합니다.\n\n배포 Ready·메트릭 수집 성공은 사용자 업무 전체의 정상 동작을 보장하지 않습니다. 데이터 없음은 미확인입니다. Bedrock은 CLI·앱 등 계정 내 호출이 포함될 수 있어 서비스 상태 판정에서 분리했습니다."
-      }
     }
   ]
 }

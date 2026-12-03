@@ -87,12 +87,498 @@
   ],
   "panels": [
     {
+      "id": 100,
+      "title": "노드별 배포 여유 · 메모리부터 확인",
+      "type": "row",
+      "collapsed": false,
+      "panels": [],
+      "gridPos": {
+        "x": 0,
+        "y": 0,
+        "w": 24,
+        "h": 1
+      }
+    },
+    {
+      "datasource": {
+        "type": "prometheus",
+        "uid": "prometheus"
+      },
+      "description": "allocatable - 컨테이너 requests입니다. 새 Pod 배치 가능 여부는 taint·affinity·Pod overhead·init container 등도 함께 확인해야 합니다.",
+      "fieldConfig": {
+        "defaults": {
+          "unit": "bytes",
+          "min": 0,
+          "noValue": "UNKNOWN",
+          "custom": {
+            "fillOpacity": 0,
+            "showPoints": "never",
+            "spanNulls": false
+          },
+          "color": {
+            "mode": "thresholds"
+          },
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              {
+                "color": "red",
+                "value": null
+              },
+              {
+                "color": "orange",
+                "value": 536870912
+              },
+              {
+                "color": "green",
+                "value": 1073741824
+              }
+            ]
+          },
+          "decimals": 1,
+          "mappings": [
+            {
+              "type": "special",
+              "options": {
+                "match": "null+nan",
+                "result": {
+                  "text": "UNKNOWN",
+                  "color": "gray"
+                }
+              }
+            }
+          ]
+        },
+        "overrides": []
+      },
+      "gridPos": {
+        "x": 0,
+        "y": 1,
+        "w": 12,
+        "h": 6
+      },
+      "id": 102,
+      "options": {
+        "displayMode": "gradient",
+        "orientation": "horizontal",
+        "reduceOptions": {
+          "calcs": [
+            "lastNotNull"
+          ],
+          "fields": "",
+          "values": false
+        },
+        "showUnfilled": true,
+        "valueMode": "color",
+        "namePlacement": "top"
+      },
+      "targets": [
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "prometheus"
+          },
+          "expr": "(max by(node) (kube_node_status_allocatable{resource=\"memory\"}) - on(node) sum by(node) (kube_pod_container_resource_requests{resource=\"memory\",node!=\"\"}))",
+          "legendFormat": "{{node}}",
+          "refId": "A",
+          "editorMode": "code",
+          "instant": true,
+          "range": false
+        }
+      ],
+      "title": "노드별 메모리 · 추가 예약 가능량",
+      "type": "bargauge"
+    },
+    {
+      "datasource": {
+        "type": "prometheus",
+        "uid": "prometheus"
+      },
+      "description": "",
+      "fieldConfig": {
+        "defaults": {
+          "unit": "percent",
+          "min": 0,
+          "noValue": "UNKNOWN",
+          "custom": {
+            "fillOpacity": 0,
+            "showPoints": "never",
+            "spanNulls": false
+          },
+          "color": {
+            "mode": "thresholds"
+          },
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              {
+                "color": "green",
+                "value": null
+              },
+              {
+                "color": "orange",
+                "value": 80
+              },
+              {
+                "color": "red",
+                "value": 90
+              }
+            ]
+          },
+          "decimals": 1,
+          "mappings": [
+            {
+              "type": "special",
+              "options": {
+                "match": "null+nan",
+                "result": {
+                  "text": "UNKNOWN",
+                  "color": "gray"
+                }
+              }
+            }
+          ],
+          "max": 100
+        },
+        "overrides": []
+      },
+      "gridPos": {
+        "x": 12,
+        "y": 1,
+        "w": 12,
+        "h": 6
+      },
+      "id": 103,
+      "options": {
+        "displayMode": "gradient",
+        "orientation": "horizontal",
+        "reduceOptions": {
+          "calcs": [
+            "lastNotNull"
+          ],
+          "fields": "",
+          "values": false
+        },
+        "showUnfilled": true,
+        "valueMode": "color",
+        "namePlacement": "top"
+      },
+      "targets": [
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "prometheus"
+          },
+          "expr": "(100 * sum by(node) (kube_pod_container_resource_requests{resource=\"memory\",node!=\"\"}) / on(node) max by(node) (kube_node_status_allocatable{resource=\"memory\"}))",
+          "legendFormat": "{{node}}",
+          "refId": "A",
+          "editorMode": "code",
+          "instant": true,
+          "range": false
+        }
+      ],
+      "title": "노드별 메모리 · requests / 할당 가능량",
+      "type": "bargauge"
+    },
+    {
+      "id": 104,
+      "title": "선택한 노드 · CPU / 메모리 상세",
+      "type": "row",
+      "collapsed": false,
+      "panels": [],
+      "gridPos": {
+        "x": 0,
+        "y": 7,
+        "w": 24,
+        "h": 1
+      }
+    },
+    {
+      "datasource": {
+        "type": "prometheus",
+        "uid": "prometheus"
+      },
+      "description": "",
+      "fieldConfig": {
+        "defaults": {
+          "unit": "cores",
+          "min": 0,
+          "noValue": "UNKNOWN",
+          "custom": {
+            "fillOpacity": 0,
+            "showPoints": "never",
+            "spanNulls": false
+          }
+        },
+        "overrides": []
+      },
+      "gridPos": {
+        "x": 0,
+        "y": 8,
+        "w": 12,
+        "h": 8
+      },
+      "id": 105,
+      "interval": "1m",
+      "options": {
+        "legend": {
+          "asTable": true,
+          "calcs": [
+            "lastNotNull",
+            "max"
+          ],
+          "displayMode": "table",
+          "placement": "bottom",
+          "showLegend": true
+        },
+        "tooltip": {
+          "mode": "single"
+        }
+      },
+      "pluginVersion": "v13.0.0",
+      "targets": [
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "prometheus"
+          },
+          "expr": "(max by(node) (kube_node_status_allocatable{resource=\"cpu\"})) and on(node) max by(node) (kube_node_info{node=\"$node\"})",
+          "legendFormat": "{{node}} · allocatable",
+          "refId": "A",
+          "editorMode": "code"
+        },
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "prometheus"
+          },
+          "expr": "(sum by(node) (kube_pod_container_resource_requests{resource=\"cpu\",node!=\"\"})) and on(node) max by(node) (kube_node_info{node=\"$node\"})",
+          "legendFormat": "{{node}} · requests",
+          "refId": "B",
+          "editorMode": "code"
+        },
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "prometheus"
+          },
+          "expr": "(sum by(node) (node_namespace_pod_container:container_cpu_usage_seconds_total:sum_rate5m{})) and on(node) max by(node) (kube_node_info{node=\"$node\"})",
+          "legendFormat": "{{node}} · 컨테이너 사용량",
+          "refId": "C",
+          "editorMode": "code"
+        }
+      ],
+      "title": "선택 노드 CPU",
+      "type": "timeseries"
+    },
+    {
+      "datasource": {
+        "type": "prometheus",
+        "uid": "prometheus"
+      },
+      "description": "",
+      "fieldConfig": {
+        "defaults": {
+          "unit": "bytes",
+          "min": 0,
+          "noValue": "UNKNOWN",
+          "custom": {
+            "fillOpacity": 0,
+            "showPoints": "never",
+            "spanNulls": false
+          }
+        },
+        "overrides": []
+      },
+      "gridPos": {
+        "x": 12,
+        "y": 8,
+        "w": 12,
+        "h": 8
+      },
+      "id": 117,
+      "interval": "1m",
+      "options": {
+        "legend": {
+          "asTable": true,
+          "calcs": [
+            "lastNotNull",
+            "max"
+          ],
+          "displayMode": "table",
+          "placement": "bottom",
+          "showLegend": true
+        },
+        "tooltip": {
+          "mode": "single"
+        }
+      },
+      "pluginVersion": "v13.0.0",
+      "targets": [
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "prometheus"
+          },
+          "expr": "(max by(node) (kube_node_status_allocatable{resource=\"memory\"})) and on(node) max by(node) (kube_node_info{node=\"$node\"})",
+          "legendFormat": "{{node}} · allocatable",
+          "refId": "A",
+          "editorMode": "code"
+        },
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "prometheus"
+          },
+          "expr": "(sum by(node) (kube_pod_container_resource_requests{resource=\"memory\",node!=\"\"})) and on(node) max by(node) (kube_node_info{node=\"$node\"})",
+          "legendFormat": "{{node}} · requests",
+          "refId": "B",
+          "editorMode": "code"
+        },
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "prometheus"
+          },
+          "expr": "(sum by(node) (node_namespace_pod_container:container_memory_working_set_bytes{container!=\"\"})) and on(node) max by(node) (kube_node_info{node=\"$node\"})",
+          "legendFormat": "{{node}} · 컨테이너 사용량",
+          "refId": "C",
+          "editorMode": "code"
+        }
+      ],
+      "title": "선택 노드 메모리",
+      "type": "timeseries"
+    },
+    {
+      "datasource": {
+        "type": "prometheus",
+        "uid": "prometheus"
+      },
+      "description": "현재 실행 중인 Worker의 제한값을 그대로 조회합니다. 수집 간격 사이의 순간 메모리 피크는 누락될 수 있습니다. 노드 그룹 선택과 무관한 AI Worker 지표입니다.",
+      "fieldConfig": {
+        "defaults": {
+          "unit": "bytes",
+          "min": 0,
+          "noValue": "UNKNOWN",
+          "custom": {
+            "fillOpacity": 0,
+            "showPoints": "never",
+            "spanNulls": false
+          }
+        },
+        "overrides": []
+      },
+      "gridPos": {
+        "x": 0,
+        "y": 16,
+        "w": 16,
+        "h": 7
+      },
+      "id": 106,
+      "interval": "1m",
+      "options": {
+        "legend": {
+          "asTable": true,
+          "calcs": [
+            "lastNotNull",
+            "max"
+          ],
+          "displayMode": "table",
+          "placement": "bottom",
+          "showLegend": true
+        },
+        "tooltip": {
+          "mode": "single"
+        }
+      },
+      "pluginVersion": "v13.0.0",
+      "targets": [
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "prometheus"
+          },
+          "expr": "max by(pod) (container_memory_working_set_bytes{namespace=\"weave-dev-ai-agent\",container=\"worker\",pod=~\"weave-ai-agent-worker-.*\"})",
+          "legendFormat": "{{pod}} · working set",
+          "refId": "A",
+          "editorMode": "code"
+        },
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "prometheus"
+          },
+          "expr": "max by(pod) (kube_pod_container_resource_limits{namespace=\"weave-dev-ai-agent\",container=\"worker\",pod=~\"weave-ai-agent-worker-.*\",resource=\"memory\"})",
+          "legendFormat": "{{pod}} · limit",
+          "refId": "B",
+          "editorMode": "code"
+        }
+      ],
+      "title": "AI Worker · 메모리 사용 / 제한",
+      "type": "timeseries"
+    },
+    {
+      "datasource": {
+        "type": "prometheus",
+        "uid": "prometheus"
+      },
+      "description": "",
+      "fieldConfig": {
+        "defaults": {
+          "unit": "short",
+          "min": 0,
+          "noValue": "UNKNOWN",
+          "custom": {
+            "fillOpacity": 0,
+            "showPoints": "never",
+            "spanNulls": false
+          }
+        },
+        "overrides": []
+      },
+      "gridPos": {
+        "x": 16,
+        "y": 16,
+        "w": 8,
+        "h": 7
+      },
+      "id": 107,
+      "options": {
+        "displayMode": "basic",
+        "orientation": "horizontal",
+        "reduceOptions": {
+          "calcs": [
+            "lastNotNull"
+          ],
+          "fields": "",
+          "values": false
+        },
+        "showUnfilled": true
+      },
+      "targets": [
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "prometheus"
+          },
+          "expr": "max by(pod) (increase(kube_pod_container_status_restarts_total{namespace=\"weave-dev-ai-agent\",container=\"worker\",pod=~\"weave-ai-agent-worker-.*\"}[15m]))",
+          "legendFormat": "{{pod}}",
+          "refId": "A",
+          "editorMode": "code",
+          "instant": true,
+          "range": false
+        }
+      ],
+      "title": "AI Worker · 최근 15분 재시작",
+      "type": "bargauge"
+    },
+    {
       "collapsed": false,
       "gridPos": {
         "h": 1,
         "w": 24,
         "x": 0,
-        "y": 0
+        "y": 24
       },
       "id": 1,
       "panels": [],
@@ -121,7 +607,7 @@
         "h": 4,
         "w": 4,
         "x": 0,
-        "y": 1
+        "y": 25
       },
       "id": 2,
       "options": {
@@ -174,7 +660,7 @@
         "h": 4,
         "w": 4,
         "x": 4,
-        "y": 1
+        "y": 25
       },
       "id": 3,
       "options": {
@@ -222,7 +708,7 @@
         "h": 4,
         "w": 4,
         "x": 8,
-        "y": 1
+        "y": 25
       },
       "id": 4,
       "interval": "1m",
@@ -261,7 +747,7 @@
         "h": 4,
         "w": 4,
         "x": 12,
-        "y": 1
+        "y": 25
       },
       "id": 5,
       "interval": "1m",
@@ -300,7 +786,7 @@
         "h": 4,
         "w": 4,
         "x": 16,
-        "y": 1
+        "y": 25
       },
       "id": 6,
       "interval": "1m",
@@ -339,7 +825,7 @@
         "h": 4,
         "w": 4,
         "x": 20,
-        "y": 1
+        "y": 25
       },
       "id": 7,
       "interval": "1m",
@@ -367,7 +853,7 @@
         "h": 1,
         "w": 24,
         "x": 0,
-        "y": 5
+        "y": 29
       },
       "id": 8,
       "panels": [],
@@ -396,7 +882,7 @@
         "h": 7,
         "w": 12,
         "x": 0,
-        "y": 6
+        "y": 30
       },
       "id": 9,
       "interval": "1m",
@@ -470,7 +956,7 @@
         "h": 7,
         "w": 12,
         "x": 12,
-        "y": 6
+        "y": 30
       },
       "id": 10,
       "interval": "1m",
@@ -550,7 +1036,7 @@
         "h": 6,
         "w": 16,
         "x": 0,
-        "y": 13
+        "y": 37
       },
       "id": 11,
       "options": {
@@ -645,7 +1131,7 @@
         "h": 6,
         "w": 8,
         "x": 16,
-        "y": 13
+        "y": 37
       },
       "id": 12,
       "options": {
@@ -684,7 +1170,7 @@
         "h": 1,
         "w": 24,
         "x": 0,
-        "y": 19
+        "y": 43
       },
       "id": 13,
       "panels": [],
@@ -708,7 +1194,7 @@
         "h": 4,
         "w": 6,
         "x": 0,
-        "y": 20
+        "y": 44
       },
       "id": 14,
       "interval": "1m",
@@ -747,7 +1233,7 @@
         "h": 4,
         "w": 6,
         "x": 6,
-        "y": 20
+        "y": 44
       },
       "id": 15,
       "interval": "1m",
@@ -786,7 +1272,7 @@
         "h": 4,
         "w": 6,
         "x": 12,
-        "y": 20
+        "y": 44
       },
       "id": 16,
       "interval": "1m",
@@ -825,7 +1311,7 @@
         "h": 4,
         "w": 6,
         "x": 18,
-        "y": 20
+        "y": 44
       },
       "id": 17,
       "interval": "1m",
@@ -919,7 +1405,7 @@
         "h": 7,
         "w": 12,
         "x": 0,
-        "y": 24
+        "y": 48
       },
       "id": 18,
       "interval": "1m",
@@ -1044,7 +1530,7 @@
         "h": 7,
         "w": 12,
         "x": 12,
-        "y": 24
+        "y": 48
       },
       "id": 19,
       "interval": "1m",
@@ -1093,7 +1579,7 @@
           "refId": "C"
         }
       ],
-      "title": "Pod별 메모리 사용 · RSS",
+      "title": "Pod별 메모리 사용 · Working set",
       "type": "timeseries"
     },
     {
@@ -1142,7 +1628,7 @@
         "h": 9,
         "w": 24,
         "x": 0,
-        "y": 31
+        "y": 55
       },
       "id": 20,
       "pluginVersion": "v13.0.0",
@@ -1291,7 +1777,7 @@
         "h": 9,
         "w": 24,
         "x": 0,
-        "y": 40
+        "y": 64
       },
       "id": 21,
       "pluginVersion": "v13.0.0",
@@ -1441,7 +1927,7 @@
         "h": 1,
         "w": 24,
         "x": 0,
-        "y": 49
+        "y": 73
       },
       "id": 22,
       "panels": [],
@@ -1470,7 +1956,7 @@
         "h": 7,
         "w": 12,
         "x": 0,
-        "y": 50
+        "y": 74
       },
       "id": 23,
       "interval": "1m",
@@ -1526,7 +2012,7 @@
         "h": 7,
         "w": 12,
         "x": 12,
-        "y": 50
+        "y": 74
       },
       "id": 24,
       "interval": "1m",
@@ -1588,7 +2074,7 @@
         "h": 6,
         "w": 8,
         "x": 0,
-        "y": 57
+        "y": 81
       },
       "id": 25,
       "options": {
@@ -1652,7 +2138,7 @@
         "h": 6,
         "w": 8,
         "x": 8,
-        "y": 57
+        "y": 81
       },
       "id": 26,
       "options": {
@@ -1716,7 +2202,7 @@
         "h": 6,
         "w": 8,
         "x": 16,
-        "y": 57
+        "y": 81
       },
       "id": 27,
       "options": {
@@ -1755,22 +2241,23 @@
     {
       "id": 38,
       "type": "row",
-      "title": "ALB · 외부 요청 진입과 백엔드 연결",
+      "title": "ALB · 외부 요청 진입과 선택 서비스 연결",
       "collapsed": false,
       "panels": [],
       "gridPos": {
         "x": 0,
-        "y": 63,
+        "y": 87,
         "w": 24,
         "h": 1
-      }
+      },
+      "description": "ALB 대상 서비스 선택값을 조회합니다. Namespace·상세 조회 노드 선택과 무관합니다. ALB 자체 5xx는 ALB 전체 범위입니다. project-service는 연결된 Target Group이 두 개이므로 식별자 접미사로 구분합니다."
     },
     {
       "datasource": {
         "type": "cloudwatch",
         "uid": "eg4r6nrmoh14wa"
       },
-      "description": "선택한 백엔드 대상 그룹의 정상 타깃 수. 조회 범위 마지막 데이터 기준입니다. CloudWatch에 보고되지 않은 구간은 0으로 채우지 않습니다.",
+      "description": "ALB 대상 서비스 선택값을 조회합니다. Namespace·상세 조회 노드 선택과 무관합니다. ALB 자체 5xx는 ALB 전체 범위입니다. project-service는 연결된 Target Group이 두 개이므로 식별자 접미사로 구분합니다.",
       "fieldConfig": {
         "defaults": {
           "color": {
@@ -1784,7 +2271,7 @@
       },
       "gridPos": {
         "x": 0,
-        "y": 64,
+        "y": 88,
         "w": 6,
         "h": 4
       },
@@ -1809,7 +2296,7 @@
           },
           "dimensions": {
             "LoadBalancer": "app/weave-shared-alb/dfc1e6bd6332b9d0",
-            "TargetGroup": "targetgroup/k8s-weavedev-weavebac-80bed41d78/3b8acc664de5dbdc"
+            "TargetGroup": "$alb_target"
           },
           "expression": "",
           "id": "",
@@ -1834,7 +2321,7 @@
         "type": "cloudwatch",
         "uid": "eg4r6nrmoh14wa"
       },
-      "description": "선택한 백엔드 대상 그룹의 비정상 타깃 수. 조회 범위 마지막 데이터 기준입니다. CloudWatch에 보고되지 않은 구간은 0으로 채우지 않습니다.",
+      "description": "ALB 대상 서비스 선택값을 조회합니다. Namespace·상세 조회 노드 선택과 무관합니다. ALB 자체 5xx는 ALB 전체 범위입니다. project-service는 연결된 Target Group이 두 개이므로 식별자 접미사로 구분합니다.",
       "fieldConfig": {
         "defaults": {
           "color": {
@@ -1848,7 +2335,7 @@
       },
       "gridPos": {
         "x": 6,
-        "y": 64,
+        "y": 88,
         "w": 6,
         "h": 4
       },
@@ -1873,7 +2360,7 @@
           },
           "dimensions": {
             "LoadBalancer": "app/weave-shared-alb/dfc1e6bd6332b9d0",
-            "TargetGroup": "targetgroup/k8s-weavedev-weavebac-80bed41d78/3b8acc664de5dbdc"
+            "TargetGroup": "$alb_target"
           },
           "expression": "",
           "id": "",
@@ -1898,7 +2385,7 @@
         "type": "cloudwatch",
         "uid": "eg4r6nrmoh14wa"
       },
-      "description": "타깃을 선택할 수 있었던 요청 수이며 ALB 전체 수신 요청과 다를 수 있습니다. 마지막 1분 버킷 기준입니다. CloudWatch에 보고되지 않은 구간은 0으로 채우지 않습니다.",
+      "description": "ALB 대상 서비스 선택값을 조회합니다. Namespace·상세 조회 노드 선택과 무관합니다. ALB 자체 5xx는 ALB 전체 범위입니다. project-service는 연결된 Target Group이 두 개이므로 식별자 접미사로 구분합니다.",
       "fieldConfig": {
         "defaults": {
           "color": {
@@ -1912,7 +2399,7 @@
       },
       "gridPos": {
         "x": 12,
-        "y": 64,
+        "y": 88,
         "w": 6,
         "h": 4
       },
@@ -1937,11 +2424,11 @@
           },
           "dimensions": {
             "LoadBalancer": "app/weave-shared-alb/dfc1e6bd6332b9d0",
-            "TargetGroup": "targetgroup/k8s-weavedev-weavebac-80bed41d78/3b8acc664de5dbdc"
+            "TargetGroup": "$alb_target"
           },
           "expression": "",
           "id": "",
-          "label": "Backend requests",
+          "label": "Selected service requests",
           "matchExact": true,
           "metricEditorMode": 0,
           "metricName": "RequestCount",
@@ -1954,7 +2441,7 @@
           "statistic": "Sum"
         }
       ],
-      "title": "백엔드 요청 수 · 1분 합계",
+      "title": "선택 서비스 요청 수 · 1분 합계",
       "type": "stat"
     },
     {
@@ -1962,7 +2449,7 @@
         "type": "cloudwatch",
         "uid": "eg4r6nrmoh14wa"
       },
-      "description": "ALB가 타깃으로 요청을 보낸 뒤 응답 헤더가 시작될 때까지의 시간. 사용자 전체 응답 시간과 다릅니다. CloudWatch에 보고되지 않은 구간은 0으로 채우지 않습니다.",
+      "description": "ALB 대상 서비스 선택값을 조회합니다. Namespace·상세 조회 노드 선택과 무관합니다. ALB 자체 5xx는 ALB 전체 범위입니다. project-service는 연결된 Target Group이 두 개이므로 식별자 접미사로 구분합니다.",
       "fieldConfig": {
         "defaults": {
           "color": {
@@ -1976,7 +2463,7 @@
       },
       "gridPos": {
         "x": 18,
-        "y": 64,
+        "y": 88,
         "w": 6,
         "h": 4
       },
@@ -2001,11 +2488,11 @@
           },
           "dimensions": {
             "LoadBalancer": "app/weave-shared-alb/dfc1e6bd6332b9d0",
-            "TargetGroup": "targetgroup/k8s-weavedev-weavebac-80bed41d78/3b8acc664de5dbdc"
+            "TargetGroup": "$alb_target"
           },
           "expression": "",
           "id": "",
-          "label": "Backend p95",
+          "label": "Selected service p95",
           "matchExact": true,
           "metricEditorMode": 0,
           "metricName": "TargetResponseTime",
@@ -2018,7 +2505,7 @@
           "statistic": "p95"
         }
       ],
-      "title": "백엔드 응답 지연 p95 · 마지막 측정값",
+      "title": "선택 서비스 응답 지연 p95 · 마지막 측정값",
       "type": "stat"
     },
     {
@@ -2026,7 +2513,7 @@
         "type": "cloudwatch",
         "uid": "eg4r6nrmoh14wa"
       },
-      "description": "백엔드 대상 그룹별 요청 수. 각 값은 1분 구간의 합계입니다. CloudWatch에 보고되지 않은 구간은 0으로 채우지 않습니다.",
+      "description": "ALB 대상 서비스 선택값을 조회합니다. Namespace·상세 조회 노드 선택과 무관합니다. ALB 자체 5xx는 ALB 전체 범위입니다. project-service는 연결된 Target Group이 두 개이므로 식별자 접미사로 구분합니다.",
       "fieldConfig": {
         "defaults": {
           "color": {
@@ -2049,7 +2536,7 @@
       },
       "gridPos": {
         "x": 0,
-        "y": 68,
+        "y": 92,
         "w": 12,
         "h": 7
       },
@@ -2077,11 +2564,11 @@
           },
           "dimensions": {
             "LoadBalancer": "app/weave-shared-alb/dfc1e6bd6332b9d0",
-            "TargetGroup": "targetgroup/k8s-weavedev-weavebac-80bed41d78/3b8acc664de5dbdc"
+            "TargetGroup": "$alb_target"
           },
           "expression": "",
           "id": "",
-          "label": "Backend requests",
+          "label": "Selected service requests",
           "matchExact": true,
           "metricEditorMode": 0,
           "metricName": "RequestCount",
@@ -2094,7 +2581,7 @@
           "statistic": "Sum"
         }
       ],
-      "title": "백엔드 요청 추이 · 1분 합계",
+      "title": "선택 서비스 요청 추이 · 1분 합계",
       "type": "timeseries"
     },
     {
@@ -2102,7 +2589,7 @@
         "type": "cloudwatch",
         "uid": "eg4r6nrmoh14wa"
       },
-      "description": "ALB 자체 5xx는 공유 ALB 전체 범위이고 타깃 5xx는 선택한 백엔드 대상 그룹 범위입니다. 두 값을 동일 범위의 오류율로 해석하지 않습니다. 오류 지표는 발생하지 않으면 데이터가 없을 수 있습니다. CloudWatch에 보고되지 않은 구간은 0으로 채우지 않습니다.",
+      "description": "ALB 대상 서비스 선택값을 조회합니다. Namespace·상세 조회 노드 선택과 무관합니다. ALB 자체 5xx는 ALB 전체 범위입니다. project-service는 연결된 Target Group이 두 개이므로 식별자 접미사로 구분합니다.",
       "fieldConfig": {
         "defaults": {
           "color": {
@@ -2125,7 +2612,7 @@
       },
       "gridPos": {
         "x": 12,
-        "y": 68,
+        "y": 92,
         "w": 12,
         "h": 7
       },
@@ -2175,11 +2662,11 @@
           },
           "dimensions": {
             "LoadBalancer": "app/weave-shared-alb/dfc1e6bd6332b9d0",
-            "TargetGroup": "targetgroup/k8s-weavedev-weavebac-80bed41d78/3b8acc664de5dbdc"
+            "TargetGroup": "$alb_target"
           },
           "expression": "",
           "id": "",
-          "label": "Backend target 5xx",
+          "label": "Selected service target 5xx",
           "matchExact": true,
           "metricEditorMode": 0,
           "metricName": "HTTPCode_Target_5XX_Count",
@@ -2192,7 +2679,7 @@
           "statistic": "Sum"
         }
       ],
-      "title": "ALB 자체 / 백엔드 5xx · 1분 합계",
+      "title": "ALB 자체 / 선택 서비스 5xx · 1분 합계",
       "type": "timeseries"
     },
     {
@@ -2200,7 +2687,7 @@
         "type": "cloudwatch",
         "uid": "eg4r6nrmoh14wa"
       },
-      "description": "ALB에서 측정한 타깃 응답 헤더 시작까지의 지연. 1분별 p95를 조회 기간 전체 p95로 해석하지 않습니다. CloudWatch에 보고되지 않은 구간은 0으로 채우지 않습니다.",
+      "description": "ALB 대상 서비스 선택값을 조회합니다. Namespace·상세 조회 노드 선택과 무관합니다. ALB 자체 5xx는 ALB 전체 범위입니다. project-service는 연결된 Target Group이 두 개이므로 식별자 접미사로 구분합니다.",
       "fieldConfig": {
         "defaults": {
           "color": {
@@ -2223,7 +2710,7 @@
       },
       "gridPos": {
         "x": 0,
-        "y": 75,
+        "y": 99,
         "w": 12,
         "h": 7
       },
@@ -2251,7 +2738,7 @@
           },
           "dimensions": {
             "LoadBalancer": "app/weave-shared-alb/dfc1e6bd6332b9d0",
-            "TargetGroup": "targetgroup/k8s-weavedev-weavebac-80bed41d78/3b8acc664de5dbdc"
+            "TargetGroup": "$alb_target"
           },
           "expression": "",
           "id": "",
@@ -2274,7 +2761,7 @@
           },
           "dimensions": {
             "LoadBalancer": "app/weave-shared-alb/dfc1e6bd6332b9d0",
-            "TargetGroup": "targetgroup/k8s-weavedev-weavebac-80bed41d78/3b8acc664de5dbdc"
+            "TargetGroup": "$alb_target"
           },
           "expression": "",
           "id": "",
@@ -2291,7 +2778,7 @@
           "statistic": "p95"
         }
       ],
-      "title": "백엔드 응답 지연 · 1분 평균 / p95",
+      "title": "선택 서비스 응답 지연 · 1분 평균 / p95",
       "type": "timeseries"
     },
     {
@@ -2299,7 +2786,7 @@
         "type": "cloudwatch",
         "uid": "eg4r6nrmoh14wa"
       },
-      "description": "1분별 정상 타깃 최소값과 비정상 타깃 최대값으로 순간적인 건강 상태 변화를 확인합니다. CloudWatch에 보고되지 않은 구간은 0으로 채우지 않습니다.",
+      "description": "ALB 대상 서비스 선택값을 조회합니다. Namespace·상세 조회 노드 선택과 무관합니다. ALB 자체 5xx는 ALB 전체 범위입니다. project-service는 연결된 Target Group이 두 개이므로 식별자 접미사로 구분합니다.",
       "fieldConfig": {
         "defaults": {
           "color": {
@@ -2322,7 +2809,7 @@
       },
       "gridPos": {
         "x": 12,
-        "y": 75,
+        "y": 99,
         "w": 12,
         "h": 7
       },
@@ -2350,7 +2837,7 @@
           },
           "dimensions": {
             "LoadBalancer": "app/weave-shared-alb/dfc1e6bd6332b9d0",
-            "TargetGroup": "targetgroup/k8s-weavedev-weavebac-80bed41d78/3b8acc664de5dbdc"
+            "TargetGroup": "$alb_target"
           },
           "expression": "",
           "id": "",
@@ -2373,7 +2860,7 @@
           },
           "dimensions": {
             "LoadBalancer": "app/weave-shared-alb/dfc1e6bd6332b9d0",
-            "TargetGroup": "targetgroup/k8s-weavedev-weavebac-80bed41d78/3b8acc664de5dbdc"
+            "TargetGroup": "$alb_target"
           },
           "expression": "",
           "id": "",
@@ -2399,7 +2886,7 @@
         "h": 1,
         "w": 24,
         "x": 0,
-        "y": 83
+        "y": 107
       },
       "id": 28,
       "panels": [],
@@ -2437,7 +2924,7 @@
         "h": 7,
         "w": 12,
         "x": 0,
-        "y": 84
+        "y": 108
       },
       "id": 29,
       "options": {
@@ -2534,7 +3021,7 @@
         "h": 7,
         "w": 12,
         "x": 12,
-        "y": 84
+        "y": 108
       },
       "id": 30,
       "options": {
@@ -2631,7 +3118,7 @@
         "h": 7,
         "w": 12,
         "x": 0,
-        "y": 91
+        "y": 115
       },
       "id": 31,
       "options": {
@@ -2728,7 +3215,7 @@
         "h": 7,
         "w": 12,
         "x": 12,
-        "y": 91
+        "y": 115
       },
       "id": 32,
       "options": {
@@ -2825,7 +3312,7 @@
         "h": 7,
         "w": 12,
         "x": 0,
-        "y": 98
+        "y": 122
       },
       "id": 33,
       "options": {
@@ -2922,7 +3409,7 @@
         "h": 7,
         "w": 12,
         "x": 12,
-        "y": 98
+        "y": 122
       },
       "id": 34,
       "options": {
@@ -2995,7 +3482,7 @@
         "h": 1,
         "w": 24,
         "x": 0,
-        "y": 105
+        "y": 129
       },
       "id": 35,
       "panels": [],
@@ -3031,7 +3518,7 @@
         "h": 7,
         "w": 12,
         "x": 0,
-        "y": 106
+        "y": 130
       },
       "id": 36,
       "options": {
@@ -3095,7 +3582,7 @@
         "h": 7,
         "w": 12,
         "x": 12,
-        "y": 106
+        "y": 130
       },
       "id": 37,
       "options": {
@@ -3143,6 +3630,27 @@
   "templating": {
     "list": [
       {
+        "name": "node",
+        "label": "상세 조회 노드",
+        "type": "query",
+        "datasource": {
+          "type": "prometheus",
+          "uid": "prometheus"
+        },
+        "query": {
+          "query": "query_result(kube_node_info)",
+          "refId": "NodeVariable"
+        },
+        "definition": "query_result(kube_node_info)",
+        "multi": false,
+        "includeAll": false,
+        "current": {},
+        "refresh": 2,
+        "sort": 1,
+        "options": [],
+        "regex": "/node=\"([^\"]+)\"/"
+      },
+      {
         "allValue": ".*",
         "current": {
           "selected": true,
@@ -3168,6 +3676,46 @@
         "skipUrlSync": false,
         "sort": 1,
         "type": "query"
+      },
+      {
+        "name": "alb_target",
+        "label": "ALB 대상 서비스",
+        "type": "custom",
+        "query": "billing-service : targetgroup/k8s-weavedev-billings-12669aed4d/662d5ae548336baf,change-service : targetgroup/k8s-weavedev-changese-ea8908a364/2955adbdcd033042,identity-service : targetgroup/k8s-weavedev-identity-95ea28f73b/7300e15158c6dc8f,project-service · 4972fa49 : targetgroup/k8s-weavedev-projects-3642c01ab5/4972fa490dd6fcb1,project-service · 6193516b : targetgroup/k8s-weavedev-projects-8483e51364/6193516bca3eb7d8",
+        "options": [
+          {
+            "text": "billing-service",
+            "value": "targetgroup/k8s-weavedev-billings-12669aed4d/662d5ae548336baf",
+            "selected": true
+          },
+          {
+            "text": "change-service",
+            "value": "targetgroup/k8s-weavedev-changese-ea8908a364/2955adbdcd033042",
+            "selected": false
+          },
+          {
+            "text": "identity-service",
+            "value": "targetgroup/k8s-weavedev-identity-95ea28f73b/7300e15158c6dc8f",
+            "selected": false
+          },
+          {
+            "text": "project-service · 4972fa49",
+            "value": "targetgroup/k8s-weavedev-projects-3642c01ab5/4972fa490dd6fcb1",
+            "selected": false
+          },
+          {
+            "text": "project-service · 6193516b",
+            "value": "targetgroup/k8s-weavedev-projects-8483e51364/6193516bca3eb7d8",
+            "selected": false
+          }
+        ],
+        "current": {
+          "text": "billing-service",
+          "value": "targetgroup/k8s-weavedev-billings-12669aed4d/662d5ae548336baf"
+        },
+        "multi": false,
+        "includeAll": false,
+        "hide": 0
       }
     ]
   },

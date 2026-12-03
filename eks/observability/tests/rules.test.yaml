@@ -153,64 +153,349 @@
       ]
     },
     {
-      "name": "weave-backend: healthy or scrape failure still has target",
+      "name": "identity-service: healthy or scrape failure still has target",
       "interval": "1m",
       "input_series": [
         {
-          "series": "up{application=\"weave-backend\",environment=\"dev\"}",
+          "series": "up{application=\"project-service\",namespace=\"weave-dev-msa\",environment=\"dev\"}",
+          "values": "1+0x30"
+        },
+        {
+          "series": "up{application=\"change-service\",namespace=\"weave-dev-msa\",environment=\"dev\"}",
+          "values": "1+0x30"
+        },
+        {
+          "series": "up{application=\"billing-service\",namespace=\"weave-dev-msa\",environment=\"dev\"}",
+          "values": "1+0x30"
+        },
+        {
+          "series": "up{application=\"identity-service\",namespace=\"weave-dev-msa\",environment=\"dev\"}",
           "values": "1+0x5 0+0x15"
         }
       ],
       "alert_rule_test": [
         {
           "eval_time": "5m",
-          "alertname": "WeaveBackendMetricsTargetMissing",
+          "alertname": "WeaveMSAMetricsTargetMissing",
           "exp_alerts": []
         },
         {
           "eval_time": "15m",
-          "alertname": "WeaveBackendMetricsTargetMissing",
+          "alertname": "WeaveMSAMetricsTargetMissing",
           "exp_alerts": []
         }
       ]
     },
     {
-      "name": "weave-backend: disappearance, pending, firing, recovery",
+      "name": "identity-service: disappearance, pending, firing, recovery",
       "interval": "1m",
       "input_series": [
         {
-          "series": "up{application=\"weave-backend\",environment=\"dev\"}",
+          "series": "up{application=\"project-service\",namespace=\"weave-dev-msa\",environment=\"dev\"}",
+          "values": "1+0x30"
+        },
+        {
+          "series": "up{application=\"change-service\",namespace=\"weave-dev-msa\",environment=\"dev\"}",
+          "values": "1+0x30"
+        },
+        {
+          "series": "up{application=\"billing-service\",namespace=\"weave-dev-msa\",environment=\"dev\"}",
+          "values": "1+0x30"
+        },
+        {
+          "series": "up{application=\"identity-service\",namespace=\"weave-dev-msa\",environment=\"dev\"}",
           "values": "1+0x2 stale _x12 1+0x10"
         }
       ],
       "alert_rule_test": [
         {
           "eval_time": "6m",
-          "alertname": "WeaveBackendMetricsTargetMissing",
+          "alertname": "WeaveMSAMetricsTargetMissing",
           "exp_alerts": []
         },
         {
           "eval_time": "8m",
-          "alertname": "WeaveBackendMetricsTargetMissing",
+          "alertname": "WeaveMSAMetricsTargetMissing",
           "exp_alerts": [
             {
               "exp_labels": {
                 "severity": "warning",
                 "environment": "dev",
                 "notification": "weave-discord",
-                "application": "weave-backend",
-                "namespace": "weave-dev-backend"
+                "application": "identity-service",
+                "namespace": "weave-dev-msa"
               },
               "exp_annotations": {
-                "summary": "백엔드 메트릭 수집 대상 누락",
-                "description": "백엔드 up 시계열이 5분간 없고 해당 상태가 1분 더 지속되었습니다. ServiceMonitor·Service·대상 라벨을 확인하세요."
+                "summary": "MSA 메트릭 수집 대상 누락: identity-service",
+                "description": "identity-service의 up 시계열이 5분간 없고 해당 상태가 1분 더 지속되었습니다. ServiceMonitor·Service·대상 라벨을 확인하세요."
               }
             }
           ]
         },
         {
           "eval_time": "16m",
-          "alertname": "WeaveBackendMetricsTargetMissing",
+          "alertname": "WeaveMSAMetricsTargetMissing",
+          "exp_alerts": []
+        }
+      ]
+    },
+    {
+      "name": "project-service: healthy or scrape failure still has target",
+      "interval": "1m",
+      "input_series": [
+        {
+          "series": "up{application=\"identity-service\",namespace=\"weave-dev-msa\",environment=\"dev\"}",
+          "values": "1+0x30"
+        },
+        {
+          "series": "up{application=\"change-service\",namespace=\"weave-dev-msa\",environment=\"dev\"}",
+          "values": "1+0x30"
+        },
+        {
+          "series": "up{application=\"billing-service\",namespace=\"weave-dev-msa\",environment=\"dev\"}",
+          "values": "1+0x30"
+        },
+        {
+          "series": "up{application=\"project-service\",namespace=\"weave-dev-msa\",environment=\"dev\"}",
+          "values": "1+0x5 0+0x15"
+        }
+      ],
+      "alert_rule_test": [
+        {
+          "eval_time": "5m",
+          "alertname": "WeaveMSAMetricsTargetMissing",
+          "exp_alerts": []
+        },
+        {
+          "eval_time": "15m",
+          "alertname": "WeaveMSAMetricsTargetMissing",
+          "exp_alerts": []
+        }
+      ]
+    },
+    {
+      "name": "project-service: disappearance, pending, firing, recovery",
+      "interval": "1m",
+      "input_series": [
+        {
+          "series": "up{application=\"identity-service\",namespace=\"weave-dev-msa\",environment=\"dev\"}",
+          "values": "1+0x30"
+        },
+        {
+          "series": "up{application=\"change-service\",namespace=\"weave-dev-msa\",environment=\"dev\"}",
+          "values": "1+0x30"
+        },
+        {
+          "series": "up{application=\"billing-service\",namespace=\"weave-dev-msa\",environment=\"dev\"}",
+          "values": "1+0x30"
+        },
+        {
+          "series": "up{application=\"project-service\",namespace=\"weave-dev-msa\",environment=\"dev\"}",
+          "values": "1+0x2 stale _x12 1+0x10"
+        }
+      ],
+      "alert_rule_test": [
+        {
+          "eval_time": "6m",
+          "alertname": "WeaveMSAMetricsTargetMissing",
+          "exp_alerts": []
+        },
+        {
+          "eval_time": "8m",
+          "alertname": "WeaveMSAMetricsTargetMissing",
+          "exp_alerts": [
+            {
+              "exp_labels": {
+                "severity": "warning",
+                "environment": "dev",
+                "notification": "weave-discord",
+                "application": "project-service",
+                "namespace": "weave-dev-msa"
+              },
+              "exp_annotations": {
+                "summary": "MSA 메트릭 수집 대상 누락: project-service",
+                "description": "project-service의 up 시계열이 5분간 없고 해당 상태가 1분 더 지속되었습니다. ServiceMonitor·Service·대상 라벨을 확인하세요."
+              }
+            }
+          ]
+        },
+        {
+          "eval_time": "16m",
+          "alertname": "WeaveMSAMetricsTargetMissing",
+          "exp_alerts": []
+        }
+      ]
+    },
+    {
+      "name": "change-service: healthy or scrape failure still has target",
+      "interval": "1m",
+      "input_series": [
+        {
+          "series": "up{application=\"identity-service\",namespace=\"weave-dev-msa\",environment=\"dev\"}",
+          "values": "1+0x30"
+        },
+        {
+          "series": "up{application=\"project-service\",namespace=\"weave-dev-msa\",environment=\"dev\"}",
+          "values": "1+0x30"
+        },
+        {
+          "series": "up{application=\"billing-service\",namespace=\"weave-dev-msa\",environment=\"dev\"}",
+          "values": "1+0x30"
+        },
+        {
+          "series": "up{application=\"change-service\",namespace=\"weave-dev-msa\",environment=\"dev\"}",
+          "values": "1+0x5 0+0x15"
+        }
+      ],
+      "alert_rule_test": [
+        {
+          "eval_time": "5m",
+          "alertname": "WeaveMSAMetricsTargetMissing",
+          "exp_alerts": []
+        },
+        {
+          "eval_time": "15m",
+          "alertname": "WeaveMSAMetricsTargetMissing",
+          "exp_alerts": []
+        }
+      ]
+    },
+    {
+      "name": "change-service: disappearance, pending, firing, recovery",
+      "interval": "1m",
+      "input_series": [
+        {
+          "series": "up{application=\"identity-service\",namespace=\"weave-dev-msa\",environment=\"dev\"}",
+          "values": "1+0x30"
+        },
+        {
+          "series": "up{application=\"project-service\",namespace=\"weave-dev-msa\",environment=\"dev\"}",
+          "values": "1+0x30"
+        },
+        {
+          "series": "up{application=\"billing-service\",namespace=\"weave-dev-msa\",environment=\"dev\"}",
+          "values": "1+0x30"
+        },
+        {
+          "series": "up{application=\"change-service\",namespace=\"weave-dev-msa\",environment=\"dev\"}",
+          "values": "1+0x2 stale _x12 1+0x10"
+        }
+      ],
+      "alert_rule_test": [
+        {
+          "eval_time": "6m",
+          "alertname": "WeaveMSAMetricsTargetMissing",
+          "exp_alerts": []
+        },
+        {
+          "eval_time": "8m",
+          "alertname": "WeaveMSAMetricsTargetMissing",
+          "exp_alerts": [
+            {
+              "exp_labels": {
+                "severity": "warning",
+                "environment": "dev",
+                "notification": "weave-discord",
+                "application": "change-service",
+                "namespace": "weave-dev-msa"
+              },
+              "exp_annotations": {
+                "summary": "MSA 메트릭 수집 대상 누락: change-service",
+                "description": "change-service의 up 시계열이 5분간 없고 해당 상태가 1분 더 지속되었습니다. ServiceMonitor·Service·대상 라벨을 확인하세요."
+              }
+            }
+          ]
+        },
+        {
+          "eval_time": "16m",
+          "alertname": "WeaveMSAMetricsTargetMissing",
+          "exp_alerts": []
+        }
+      ]
+    },
+    {
+      "name": "billing-service: healthy or scrape failure still has target",
+      "interval": "1m",
+      "input_series": [
+        {
+          "series": "up{application=\"identity-service\",namespace=\"weave-dev-msa\",environment=\"dev\"}",
+          "values": "1+0x30"
+        },
+        {
+          "series": "up{application=\"project-service\",namespace=\"weave-dev-msa\",environment=\"dev\"}",
+          "values": "1+0x30"
+        },
+        {
+          "series": "up{application=\"change-service\",namespace=\"weave-dev-msa\",environment=\"dev\"}",
+          "values": "1+0x30"
+        },
+        {
+          "series": "up{application=\"billing-service\",namespace=\"weave-dev-msa\",environment=\"dev\"}",
+          "values": "1+0x5 0+0x15"
+        }
+      ],
+      "alert_rule_test": [
+        {
+          "eval_time": "5m",
+          "alertname": "WeaveMSAMetricsTargetMissing",
+          "exp_alerts": []
+        },
+        {
+          "eval_time": "15m",
+          "alertname": "WeaveMSAMetricsTargetMissing",
+          "exp_alerts": []
+        }
+      ]
+    },
+    {
+      "name": "billing-service: disappearance, pending, firing, recovery",
+      "interval": "1m",
+      "input_series": [
+        {
+          "series": "up{application=\"identity-service\",namespace=\"weave-dev-msa\",environment=\"dev\"}",
+          "values": "1+0x30"
+        },
+        {
+          "series": "up{application=\"project-service\",namespace=\"weave-dev-msa\",environment=\"dev\"}",
+          "values": "1+0x30"
+        },
+        {
+          "series": "up{application=\"change-service\",namespace=\"weave-dev-msa\",environment=\"dev\"}",
+          "values": "1+0x30"
+        },
+        {
+          "series": "up{application=\"billing-service\",namespace=\"weave-dev-msa\",environment=\"dev\"}",
+          "values": "1+0x2 stale _x12 1+0x10"
+        }
+      ],
+      "alert_rule_test": [
+        {
+          "eval_time": "6m",
+          "alertname": "WeaveMSAMetricsTargetMissing",
+          "exp_alerts": []
+        },
+        {
+          "eval_time": "8m",
+          "alertname": "WeaveMSAMetricsTargetMissing",
+          "exp_alerts": [
+            {
+              "exp_labels": {
+                "severity": "warning",
+                "environment": "dev",
+                "notification": "weave-discord",
+                "application": "billing-service",
+                "namespace": "weave-dev-msa"
+              },
+              "exp_annotations": {
+                "summary": "MSA 메트릭 수집 대상 누락: billing-service",
+                "description": "billing-service의 up 시계열이 5분간 없고 해당 상태가 1분 더 지속되었습니다. ServiceMonitor·Service·대상 라벨을 확인하세요."
+              }
+            }
+          ]
+        },
+        {
+          "eval_time": "16m",
+          "alertname": "WeaveMSAMetricsTargetMissing",
           "exp_alerts": []
         }
       ]
@@ -220,7 +505,7 @@
       "interval": "1m",
       "input_series": [
         {
-          "series": "up{application=\"weave-ai\",environment=\"dev\"}",
+          "series": "up{application=\"weave-ai\",namespace=\"weave-dev-ai-agent\",environment=\"dev\"}",
           "values": "1+0x5 0+0x15"
         }
       ],
@@ -242,7 +527,7 @@
       "interval": "1m",
       "input_series": [
         {
-          "series": "up{application=\"weave-ai\",environment=\"dev\"}",
+          "series": "up{application=\"weave-ai\",namespace=\"weave-dev-ai-agent\",environment=\"dev\"}",
           "values": "1+0x2 stale _x12 1+0x10"
         }
       ],
@@ -672,6 +957,90 @@
       ]
     },
     {
+      "name": "project: restart pending, firing, recovery",
+      "interval": "1m",
+      "input_series": [
+        {
+          "series": "kube_pod_container_status_restarts_total{namespace=\"weave-dev-msa\",pod=\"project-test\",container=\"project\",uid=\"new-uid\"}",
+          "values": "0 0 0 1 2 3 3+0x25"
+        }
+      ],
+      "alert_rule_test": [
+        {
+          "eval_time": "5m",
+          "alertname": "WeaveAppContainerRestarting",
+          "exp_alerts": []
+        },
+        {
+          "eval_time": "8m",
+          "alertname": "WeaveAppContainerRestarting",
+          "exp_alerts": [
+            {
+              "exp_labels": {
+                "severity": "warning",
+                "environment": "dev",
+                "notification": "weave-discord",
+                "namespace": "weave-dev-msa",
+                "pod": "project-test",
+                "container": "project"
+              },
+              "exp_annotations": {
+                "summary": "앱 컨테이너 반복 재시작: project-test",
+                "description": "project의 최근 15분 재시작 증가량이 3회 이상인 상태가 2분 지속되었습니다."
+              }
+            }
+          ]
+        },
+        {
+          "eval_time": "25m",
+          "alertname": "WeaveAppContainerRestarting",
+          "exp_alerts": []
+        }
+      ]
+    },
+    {
+      "name": "project: recent OOM and expired record",
+      "interval": "1m",
+      "input_series": [
+        {
+          "series": "kube_pod_container_status_last_terminated_reason{namespace=\"weave-dev-msa\",pod=\"project-test\",container=\"project\",uid=\"new-uid\",reason=\"OOMKilled\"}",
+          "values": "1+0x20"
+        },
+        {
+          "series": "kube_pod_container_status_last_terminated_timestamp{namespace=\"weave-dev-msa\",pod=\"project-test\",container=\"project\",uid=\"new-uid\"}",
+          "values": "60+0x20"
+        }
+      ],
+      "alert_rule_test": [
+        {
+          "eval_time": "2m",
+          "alertname": "WeaveAppContainerOOMKilled",
+          "exp_alerts": [
+            {
+              "exp_labels": {
+                "severity": "warning",
+                "environment": "dev",
+                "notification": "weave-discord",
+                "namespace": "weave-dev-msa",
+                "pod": "project-test",
+                "container": "project",
+                "uid": "new-uid"
+              },
+              "exp_annotations": {
+                "summary": "앱 컨테이너 메모리 부족 종료: project-test",
+                "description": "project에서 최근 10분 이내 OOMKilled 종료가 확인됐습니다. 메모리 사용량과 제한값을 확인하세요."
+              }
+            }
+          ]
+        },
+        {
+          "eval_time": "12m",
+          "alertname": "WeaveAppContainerOOMKilled",
+          "exp_alerts": []
+        }
+      ]
+    },
+    {
       "name": "grafana: restart pending, firing, recovery",
       "interval": "1m",
       "input_series": [
@@ -772,6 +1141,427 @@
         {
           "eval_time": "2m",
           "alertname": "WeaveObservabilityContainerOOMKilled",
+          "exp_alerts": []
+        }
+      ]
+    },
+    {
+      "name": "identity-service: replicas retain workload labels only",
+      "interval": "1m",
+      "input_series": [
+        {
+          "series": "kube_deployment_status_replicas_available{namespace=\"weave-dev-msa\",deployment=\"identity-service\",pod=\"ksm-test\",container=\"kube-state-metrics\",instance=\"ksm:8080\"}",
+          "values": "0+0x6 1+0x4"
+        },
+        {
+          "series": "kube_deployment_spec_replicas{namespace=\"weave-dev-msa\",deployment=\"identity-service\",pod=\"ksm-test\",container=\"kube-state-metrics\",instance=\"ksm:8080\"}",
+          "values": "1+0x11"
+        }
+      ],
+      "alert_rule_test": [
+        {
+          "eval_time": "4m",
+          "alertname": "WeaveAppReplicasUnavailable",
+          "exp_alerts": []
+        },
+        {
+          "eval_time": "5m",
+          "alertname": "WeaveAppReplicasUnavailable",
+          "exp_alerts": [
+            {
+              "exp_labels": {
+                "severity": "warning",
+                "environment": "dev",
+                "notification": "weave-discord",
+                "namespace": "weave-dev-msa",
+                "deployment": "identity-service"
+              },
+              "exp_annotations": {
+                "summary": "서비스 가능한 Pod 수 부족: identity-service",
+                "description": "weave-dev-msa에서 서비스 가능한 Pod 수가 설정된 목표보다 적은 상태가 5분 지속되었습니다."
+              }
+            }
+          ]
+        },
+        {
+          "eval_time": "8m",
+          "alertname": "WeaveAppReplicasUnavailable",
+          "exp_alerts": []
+        }
+      ]
+    },
+    {
+      "name": "project-service: replicas retain workload labels only",
+      "interval": "1m",
+      "input_series": [
+        {
+          "series": "kube_deployment_status_replicas_available{namespace=\"weave-dev-msa\",deployment=\"project-service\",pod=\"ksm-test\",container=\"kube-state-metrics\",instance=\"ksm:8080\"}",
+          "values": "0+0x6 1+0x4"
+        },
+        {
+          "series": "kube_deployment_spec_replicas{namespace=\"weave-dev-msa\",deployment=\"project-service\",pod=\"ksm-test\",container=\"kube-state-metrics\",instance=\"ksm:8080\"}",
+          "values": "1+0x11"
+        }
+      ],
+      "alert_rule_test": [
+        {
+          "eval_time": "4m",
+          "alertname": "WeaveAppReplicasUnavailable",
+          "exp_alerts": []
+        },
+        {
+          "eval_time": "5m",
+          "alertname": "WeaveAppReplicasUnavailable",
+          "exp_alerts": [
+            {
+              "exp_labels": {
+                "severity": "warning",
+                "environment": "dev",
+                "notification": "weave-discord",
+                "namespace": "weave-dev-msa",
+                "deployment": "project-service"
+              },
+              "exp_annotations": {
+                "summary": "서비스 가능한 Pod 수 부족: project-service",
+                "description": "weave-dev-msa에서 서비스 가능한 Pod 수가 설정된 목표보다 적은 상태가 5분 지속되었습니다."
+              }
+            }
+          ]
+        },
+        {
+          "eval_time": "8m",
+          "alertname": "WeaveAppReplicasUnavailable",
+          "exp_alerts": []
+        }
+      ]
+    },
+    {
+      "name": "change-service: replicas retain workload labels only",
+      "interval": "1m",
+      "input_series": [
+        {
+          "series": "kube_deployment_status_replicas_available{namespace=\"weave-dev-msa\",deployment=\"change-service\",pod=\"ksm-test\",container=\"kube-state-metrics\",instance=\"ksm:8080\"}",
+          "values": "0+0x6 1+0x4"
+        },
+        {
+          "series": "kube_deployment_spec_replicas{namespace=\"weave-dev-msa\",deployment=\"change-service\",pod=\"ksm-test\",container=\"kube-state-metrics\",instance=\"ksm:8080\"}",
+          "values": "1+0x11"
+        }
+      ],
+      "alert_rule_test": [
+        {
+          "eval_time": "4m",
+          "alertname": "WeaveAppReplicasUnavailable",
+          "exp_alerts": []
+        },
+        {
+          "eval_time": "5m",
+          "alertname": "WeaveAppReplicasUnavailable",
+          "exp_alerts": [
+            {
+              "exp_labels": {
+                "severity": "warning",
+                "environment": "dev",
+                "notification": "weave-discord",
+                "namespace": "weave-dev-msa",
+                "deployment": "change-service"
+              },
+              "exp_annotations": {
+                "summary": "서비스 가능한 Pod 수 부족: change-service",
+                "description": "weave-dev-msa에서 서비스 가능한 Pod 수가 설정된 목표보다 적은 상태가 5분 지속되었습니다."
+              }
+            }
+          ]
+        },
+        {
+          "eval_time": "8m",
+          "alertname": "WeaveAppReplicasUnavailable",
+          "exp_alerts": []
+        }
+      ]
+    },
+    {
+      "name": "billing-service: replicas retain workload labels only",
+      "interval": "1m",
+      "input_series": [
+        {
+          "series": "kube_deployment_status_replicas_available{namespace=\"weave-dev-msa\",deployment=\"billing-service\",pod=\"ksm-test\",container=\"kube-state-metrics\",instance=\"ksm:8080\"}",
+          "values": "0+0x6 1+0x4"
+        },
+        {
+          "series": "kube_deployment_spec_replicas{namespace=\"weave-dev-msa\",deployment=\"billing-service\",pod=\"ksm-test\",container=\"kube-state-metrics\",instance=\"ksm:8080\"}",
+          "values": "1+0x11"
+        }
+      ],
+      "alert_rule_test": [
+        {
+          "eval_time": "4m",
+          "alertname": "WeaveAppReplicasUnavailable",
+          "exp_alerts": []
+        },
+        {
+          "eval_time": "5m",
+          "alertname": "WeaveAppReplicasUnavailable",
+          "exp_alerts": [
+            {
+              "exp_labels": {
+                "severity": "warning",
+                "environment": "dev",
+                "notification": "weave-discord",
+                "namespace": "weave-dev-msa",
+                "deployment": "billing-service"
+              },
+              "exp_annotations": {
+                "summary": "서비스 가능한 Pod 수 부족: billing-service",
+                "description": "weave-dev-msa에서 서비스 가능한 Pod 수가 설정된 목표보다 적은 상태가 5분 지속되었습니다."
+              }
+            }
+          ]
+        },
+        {
+          "eval_time": "8m",
+          "alertname": "WeaveAppReplicasUnavailable",
+          "exp_alerts": []
+        }
+      ]
+    },
+    {
+      "name": "internal-router: excluded router",
+      "interval": "1m",
+      "input_series": [
+        {
+          "series": "kube_deployment_status_replicas_available{namespace=\"weave-dev-msa\",deployment=\"internal-router\",pod=\"ksm-test\",container=\"kube-state-metrics\",instance=\"ksm:8080\"}",
+          "values": "0+0x6 1+0x4"
+        },
+        {
+          "series": "kube_deployment_spec_replicas{namespace=\"weave-dev-msa\",deployment=\"internal-router\",pod=\"ksm-test\",container=\"kube-state-metrics\",instance=\"ksm:8080\"}",
+          "values": "1+0x11"
+        }
+      ],
+      "alert_rule_test": [
+        {
+          "eval_time": "4m",
+          "alertname": "WeaveAppReplicasUnavailable",
+          "exp_alerts": []
+        },
+        {
+          "eval_time": "5m",
+          "alertname": "WeaveAppReplicasUnavailable",
+          "exp_alerts": []
+        },
+        {
+          "eval_time": "8m",
+          "alertname": "WeaveAppReplicasUnavailable",
+          "exp_alerts": []
+        }
+      ]
+    },
+    {
+      "name": "MSA Pending is monitored",
+      "interval": "1m",
+      "input_series": [
+        {
+          "series": "kube_pod_status_phase{namespace=\"weave-dev-msa\",pod=\"project-test\",uid=\"msa-uid\",phase=\"Pending\"}",
+          "values": "1+0x6 0+0x4"
+        }
+      ],
+      "alert_rule_test": [
+        {
+          "eval_time": "4m",
+          "alertname": "WeavePodPending",
+          "exp_alerts": []
+        },
+        {
+          "eval_time": "5m",
+          "alertname": "WeavePodPending",
+          "exp_alerts": [
+            {
+              "exp_labels": {
+                "severity": "warning",
+                "environment": "dev",
+                "notification": "weave-discord",
+                "namespace": "weave-dev-msa",
+                "pod": "project-test",
+                "uid": "msa-uid"
+              },
+              "exp_annotations": {
+                "summary": "Pod 실행 대기 지속: project-test",
+                "description": "Pod가 Pending 상태로 5분 지속되었습니다. Events에서 메모리·CPU·Pod 슬롯 부족, PVC 연결 및 이미지 다운로드 상태를 확인하세요. 기존 Pod가 서비스 중인지는 별도로 확인하세요."
+              }
+            }
+          ]
+        },
+        {
+          "eval_time": "8m",
+          "alertname": "WeavePodPending",
+          "exp_alerts": []
+        }
+      ]
+    },
+    {
+      "name": "identity-service: scrape failure and recovery",
+      "interval": "1m",
+      "input_series": [
+        {
+          "series": "up{application=\"identity-service\",namespace=\"weave-dev-msa\",environment=\"dev\",instance=\"identity-service:8081\"}",
+          "values": "0+0x6 1+0x4"
+        }
+      ],
+      "alert_rule_test": [
+        {
+          "eval_time": "4m",
+          "alertname": "WeaveAppMetricsScrapeFailed",
+          "exp_alerts": []
+        },
+        {
+          "eval_time": "5m",
+          "alertname": "WeaveAppMetricsScrapeFailed",
+          "exp_alerts": [
+            {
+              "exp_labels": {
+                "severity": "warning",
+                "environment": "dev",
+                "notification": "weave-discord",
+                "application": "identity-service",
+                "namespace": "weave-dev-msa",
+                "instance": "identity-service:8081"
+              },
+              "exp_annotations": {
+                "summary": "앱 메트릭 수집 실패: identity-service",
+                "description": "대상 identity-service:8081의 수집 실패가 5분 지속되었습니다. 대상 자체가 사라진 경우는 이 규칙의 검출 범위가 아닙니다."
+              }
+            }
+          ]
+        },
+        {
+          "eval_time": "8m",
+          "alertname": "WeaveAppMetricsScrapeFailed",
+          "exp_alerts": []
+        }
+      ]
+    },
+    {
+      "name": "project-service: scrape failure and recovery",
+      "interval": "1m",
+      "input_series": [
+        {
+          "series": "up{application=\"project-service\",namespace=\"weave-dev-msa\",environment=\"dev\",instance=\"project-service:8081\"}",
+          "values": "0+0x6 1+0x4"
+        }
+      ],
+      "alert_rule_test": [
+        {
+          "eval_time": "4m",
+          "alertname": "WeaveAppMetricsScrapeFailed",
+          "exp_alerts": []
+        },
+        {
+          "eval_time": "5m",
+          "alertname": "WeaveAppMetricsScrapeFailed",
+          "exp_alerts": [
+            {
+              "exp_labels": {
+                "severity": "warning",
+                "environment": "dev",
+                "notification": "weave-discord",
+                "application": "project-service",
+                "namespace": "weave-dev-msa",
+                "instance": "project-service:8081"
+              },
+              "exp_annotations": {
+                "summary": "앱 메트릭 수집 실패: project-service",
+                "description": "대상 project-service:8081의 수집 실패가 5분 지속되었습니다. 대상 자체가 사라진 경우는 이 규칙의 검출 범위가 아닙니다."
+              }
+            }
+          ]
+        },
+        {
+          "eval_time": "8m",
+          "alertname": "WeaveAppMetricsScrapeFailed",
+          "exp_alerts": []
+        }
+      ]
+    },
+    {
+      "name": "change-service: scrape failure and recovery",
+      "interval": "1m",
+      "input_series": [
+        {
+          "series": "up{application=\"change-service\",namespace=\"weave-dev-msa\",environment=\"dev\",instance=\"change-service:8081\"}",
+          "values": "0+0x6 1+0x4"
+        }
+      ],
+      "alert_rule_test": [
+        {
+          "eval_time": "4m",
+          "alertname": "WeaveAppMetricsScrapeFailed",
+          "exp_alerts": []
+        },
+        {
+          "eval_time": "5m",
+          "alertname": "WeaveAppMetricsScrapeFailed",
+          "exp_alerts": [
+            {
+              "exp_labels": {
+                "severity": "warning",
+                "environment": "dev",
+                "notification": "weave-discord",
+                "application": "change-service",
+                "namespace": "weave-dev-msa",
+                "instance": "change-service:8081"
+              },
+              "exp_annotations": {
+                "summary": "앱 메트릭 수집 실패: change-service",
+                "description": "대상 change-service:8081의 수집 실패가 5분 지속되었습니다. 대상 자체가 사라진 경우는 이 규칙의 검출 범위가 아닙니다."
+              }
+            }
+          ]
+        },
+        {
+          "eval_time": "8m",
+          "alertname": "WeaveAppMetricsScrapeFailed",
+          "exp_alerts": []
+        }
+      ]
+    },
+    {
+      "name": "billing-service: scrape failure and recovery",
+      "interval": "1m",
+      "input_series": [
+        {
+          "series": "up{application=\"billing-service\",namespace=\"weave-dev-msa\",environment=\"dev\",instance=\"billing-service:8081\"}",
+          "values": "0+0x6 1+0x4"
+        }
+      ],
+      "alert_rule_test": [
+        {
+          "eval_time": "4m",
+          "alertname": "WeaveAppMetricsScrapeFailed",
+          "exp_alerts": []
+        },
+        {
+          "eval_time": "5m",
+          "alertname": "WeaveAppMetricsScrapeFailed",
+          "exp_alerts": [
+            {
+              "exp_labels": {
+                "severity": "warning",
+                "environment": "dev",
+                "notification": "weave-discord",
+                "application": "billing-service",
+                "namespace": "weave-dev-msa",
+                "instance": "billing-service:8081"
+              },
+              "exp_annotations": {
+                "summary": "앱 메트릭 수집 실패: billing-service",
+                "description": "대상 billing-service:8081의 수집 실패가 5분 지속되었습니다. 대상 자체가 사라진 경우는 이 규칙의 검출 범위가 아닙니다."
+              }
+            }
+          ]
+        },
+        {
+          "eval_time": "8m",
+          "alertname": "WeaveAppMetricsScrapeFailed",
           "exp_alerts": []
         }
       ]

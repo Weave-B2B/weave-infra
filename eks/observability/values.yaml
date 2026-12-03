@@ -111,6 +111,8 @@ prometheusOperator:
       memory: 384Mi
 
 kube-state-metrics:
+  metricLabelsAllowlist:
+    - nodes=[eks.amazonaws.com/nodegroup]
   resources:
     requests:
       cpu: 50m

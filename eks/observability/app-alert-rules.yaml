@@ -11,15 +11,19 @@ spec:
       rules:
         - alert: WeaveAppReplicasUnavailable
           expr: |
-            kube_deployment_status_replicas_available{
-              namespace=~"weave-dev-backend|weave-dev-ai-agent",
-              deployment=~"weave-backend|weave-ai-agent|weave-ai-agent-worker"
-            }
-            <
-            kube_deployment_spec_replicas{
-              namespace=~"weave-dev-backend|weave-dev-ai-agent",
-              deployment=~"weave-backend|weave-ai-agent|weave-ai-agent-worker"
-            }
+            max by (namespace, deployment) (
+              kube_deployment_status_replicas_available{
+                namespace=~"weave-dev-backend|weave-dev-msa|weave-dev-ai-agent",
+                deployment=~"weave-backend|(identity|project|change|billing)-service|weave-ai-agent|weave-ai-agent-worker"
+              }
+            )
+            < on (namespace, deployment)
+            max by (namespace, deployment) (
+              kube_deployment_spec_replicas{
+                namespace=~"weave-dev-backend|weave-dev-msa|weave-dev-ai-agent",
+                deployment=~"weave-backend|(identity|project|change|billing)-service|weave-ai-agent|weave-ai-agent-worker"
+              }
+            )
           for: 5m
           labels:
             severity: warning
@@ -30,7 +34,7 @@ spec:
             description: '{{ $labels.namespace }}에서 서비스 가능한 Pod 수가 설정된 목표보다 적은 상태가 5분 지속되었습니다.'
         - alert: WeaveAppMetricsScrapeFailed
           expr: |
-            up{application=~"weave-backend|weave-ai",environment="dev"} == 0
+            up{application=~"weave-backend|(identity|project|change|billing)-service|weave-ai",environment="dev"} == 0
           for: 5m
           labels:
             severity: warning
@@ -61,7 +65,7 @@ spec:
           expr: |
             max by (namespace, pod, container) (
               increase(kube_pod_container_status_restarts_total{
-                namespace=~"weave-dev-backend|weave-dev-ai-agent",
+                namespace=~"weave-dev-backend|weave-dev-msa|weave-dev-ai-agent",
                 container!=""
               }[15m])
             ) >= 3
@@ -79,7 +83,7 @@ spec:
             (
               max by (namespace, pod, container, uid) (
                 kube_pod_container_status_last_terminated_reason{
-                  namespace=~"weave-dev-backend|weave-dev-ai-agent",
+                  namespace=~"weave-dev-backend|weave-dev-msa|weave-dev-ai-agent",
                   container!="",
                   reason="OOMKilled"
                 }
@@ -89,7 +93,7 @@ spec:
             (
               max by (namespace, pod, container, uid) (
                 kube_pod_container_status_last_terminated_timestamp{
-                  namespace=~"weave-dev-backend|weave-dev-ai-agent",
+                  namespace=~"weave-dev-backend|weave-dev-msa|weave-dev-ai-agent",
                   container!=""
                 }
               ) > time() - 600
@@ -103,20 +107,33 @@ spec:
             summary: '앱 컨테이너 메모리 부족 종료: {{ $labels.pod }}'
             description: '{{ $labels.container }}에서 최근 10분 이내 OOMKilled 종료가 확인됐습니다. 메모리 사용량과 제한값을 확인하세요.'
 
-        - alert: WeaveBackendMetricsTargetMissing
+        # 서비스별로 판정하여 일부 서비스만 수집 대상에서 사라진 경우도 감지한다.
+        - alert: WeaveMSAMetricsTargetMissing
           expr: |
             absent_over_time(
-              up{application="weave-backend",environment="dev"}[5m]
+              up{application="identity-service",namespace="weave-dev-msa",environment="dev"}[5m]
+            )
+            or
+            absent_over_time(
+              up{application="project-service",namespace="weave-dev-msa",environment="dev"}[5m]
+            )
+            or
+            absent_over_time(
+              up{application="change-service",namespace="weave-dev-msa",environment="dev"}[5m]
+            )
+            or
+            absent_over_time(
+              up{application="billing-service",namespace="weave-dev-msa",environment="dev"}[5m]
             )
           for: 1m
           labels:
             severity: warning
             environment: dev
-            namespace: weave-dev-backend
+            namespace: weave-dev-msa
             notification: weave-discord
           annotations:
-            summary: '백엔드 메트릭 수집 대상 누락'
-            description: '백엔드 up 시계열이 5분간 없고 해당 상태가 1분 더 지속되었습니다. ServiceMonitor·Service·대상 라벨을 확인하세요.'
+            summary: 'MSA 메트릭 수집 대상 누락: {{ $labels.application }}'
+            description: '{{ $labels.application }}의 up 시계열이 5분간 없고 해당 상태가 1분 더 지속되었습니다. ServiceMonitor·Service·대상 라벨을 확인하세요.'
 
         - alert: WeaveAIMetricsTargetMissing
           expr: |
@@ -138,7 +155,7 @@ spec:
           expr: |
             max by (namespace, pod, uid) (
               kube_pod_status_phase{
-                namespace=~"weave-dev-backend|weave-dev-ai-agent|monitoring",
+                namespace=~"weave-dev-backend|weave-dev-msa|weave-dev-ai-agent|monitoring",
                 phase="Pending"
               }
             ) == 1
