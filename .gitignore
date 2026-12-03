@@ -1,6 +1,7 @@
 .env
 .env.msa
 .local-keys/
+.msa-backups/
 
 # IDE
 .idea/

@@ -184,6 +184,8 @@ docker exec weave-localstack awslocal sqs get-queue-attributes \
 
 ### 가장 쉬운 방법: `scripts/msa-local.sh`
 
+처음 MSA로 전환하거나 OpenAI/Bedrock을 바꾸려면 [로컬 MSA 전환 및 모델 변경 가이드](docs/msa-local-migration.md)를 참고한다. `bash scripts/msa-migrate.sh`는 최초 설정, `bash scripts/msa-local.sh model openai|bedrock`은 모델 전환을 맡는다. 데이터 이전 모드는 기존 MSA 볼륨이 없는 경우에만 사용한다.
+
 ```bash
 ./scripts/msa-local.sh start      # 전체 띄우기 + 기동·경로 확인 + 접속 안내 (.env.msa가 없으면 만들어 줌)
 ./scripts/msa-local.sh frontend   # 다른 창에서: 프론트를 gateway에 붙여 실행 → 브라우저 http://localhost:5173

@@ -1,0 +1,46 @@
+# AGENTS.md — Weave 로컬 MSA 작업 지침
+
+## 적용 범위
+
+이 지침은 weave-infra 및 관련 sibling 레포의 **로컬 개발 환경**에 적용한다. 운영 EKS/RDS 배포·전환에는 로컬 스크립트를 사용하지 않는다. 상세 팀원 안내는 [README.md](README.md)와 [MSA 로컬 실행 & 데이터 이전 가이드](docs/msa-local-migration.md)를 먼저 확인한다.
+
+## 요청별 실행 명령
+
+모든 명령은 `weave-infra` 디렉터리에서 실행한다. 기존 MSA의 일상 실행에 최초 이전 스크립트를 반복 실행하지 않는다.
+
+| 사용자 요청 | 사용할 명령 |
+| --- | --- |
+| 모놀리스에서 최초 MSA 전환 (기존 데이터 이전) | `bash scripts/msa-migrate.sh --from-monolith --provider openai` 또는 `--provider bedrock` |
+| 데이터 없이 새 MSA 환경 구축 | `bash scripts/msa-migrate.sh --fresh --provider openai` 또는 `--provider bedrock` |
+| 기존 MSA 실행 / 최신 PR 반영 | `bash scripts/msa-local.sh start` |
+| 프론트 실행 (별도 터미널) | `bash scripts/msa-local.sh frontend` |
+| OpenAI 전환 | `bash scripts/msa-local.sh model openai` |
+| Bedrock 전환 | `bash scripts/msa-local.sh model bedrock` |
+| AWS 임시 자격 증명 갱신 및 Bedrock 전환 | `bash scripts/msa-local.sh model bedrock --aws-profile PROFILE` |
+| 양쪽 모델의 누락 임베딩 생성 (활성 모델 유지) | `bash scripts/msa-local.sh embed both` |
+| 모델별 임베딩 상태 확인 (읽기 전용, API 호출 없음) | `bash scripts/msa-local.sh embed status` |
+| 환경·실행 설정 진단 | `bash scripts/msa-local.sh doctor` |
+| 컨테이너 및 큐 상태 확인 | `bash scripts/msa-local.sh status` |
+| 서비스 경로·JWKS 확인 | `bash scripts/msa-local.sh check` |
+| 서비스 로그 | `bash scripts/msa-local.sh logs SERVICE` |
+| SMTP 미설정 시 로컬 인증번호 확인 | `bash scripts/msa-local.sh code` |
+| 정상 종료 (데이터 유지) | `bash scripts/msa-local.sh stop` |
+
+최초 전환에서 양쪽 임베딩을 미리 준비하려면 `--both`를 추가한다. 공급자 선택, 기존 데이터 이전 여부, API 비용 발생 가능성을 확인하고 실행한다. 기존 MSA 데이터가 있으면 `--from-monolith`를 실행하지 않는다. `embed status`에 필요한 모듈이 이미지에 없으면 최신 AI 코드를 확인한 뒤 `start`로 빌드한다.
+
+## 최신 PR 반영
+
+- 관련 PR의 dev 병합 및 호환 버전을 확인한다. `weave-infra`, `weave-ai-agent`, `weave-msa`, `weave-frontend`는 별도 레포다. 인프라만 업데이트해서 나머지 레포도 반영되었다고 가정하지 않는다.
+- 각 레포에서 `git status --short`로 작업 중인 변경을 확인한다. 사용자 변경이 있다면 덮어쓰거나 강제 checkout/reset하지 않는다. 사용자가 최신 dev 반영을 요청한 경우 깨끗한 레포에서 `git switch dev`, `git pull --ff-only origin dev`를 사용한다.
+- 최초 전환 스크립트는 weave-msa가 없을 때만 clone한다. 기존 레포는 자동 갱신하지 않는다. 기존 모놀리스 데이터 이전을 위해 weave-backend와 기존 컨테이너를 보존한다.
+- MSA/AI/Compose 소스 변경 후 `bash scripts/msa-local.sh start`를 사용한다. 내부에서 Docker Compose 빌드와 기동을 수행하므로 별도의 전체 재빌드가 필요하지 않다. 프론트는 개발 서버를 재실행하며 의존성 변경 시 npm ci를 수행한다.
+- 환경변수 변경은 단순 docker restart로 반영되지 않는다. 모델 전환 스크립트의 검증 및 컨테이너 재생성 기능을 사용한다.
+
+## 데이터 및 비밀정보 보호
+
+- 사용자 명시 승인 없이 데이터 이전, 유료 모델 호출, 서비스 중단, 외부 배포, commit/push/PR/merge를 수행하지 않는다. 특히 이전 및 모델 변경 중에는 새로운 분석·색인 요청을 발생시키지 않는다.
+- `reset`, `down -v`, Docker 볼륨 삭제/prune, 기존 DB 덮어쓰기, 강제 초기화는 기본 해결책으로 사용하지 않는다. 기존 모놀리스의 LocalStack 원본 파일은 백업 전 제거/재생성하지 않는다.
+- `.env.msa`, `.env`, `.local-keys/`, `.msa-backups/`의 비밀값 및 사용자 데이터를 출력·커밋·공유하지 않는다. 기존 설정과 백업을 보존한다. IAM 자격 증명 및 OAuth 설정을 임의 생성하거나 외부로 전송하지 않는다.
+- OpenAI와 Bedrock의 임베딩은 모두 1024차원이지만 서로 다른 프로필로 저장한다. 기존 벡터를 삭제하지 않고 누락분만 생성한다. 충돌이 발생하면 덮어쓰지 말고 중단한다. 개인 환경의 청크 수를 다른 팀원 환경에 가정하지 않는다.
+- 이관 대상에 기존 데이터가 있거나 원본 파일 유실, SQS 작업 진행 중, 스키마 불일치, 인증 실패가 발생하면 중단하고 원인을 보고한다. 실패한 이전을 초기화로 해결하지 않는다.
+- 실제 수행한 명령과 검증 결과, 미검증 항목을 구분해서 보고한다. 정적 검사만 통과했다고 전체 데이터 이전이나 실제 AI 분석이 성공했다고 주장하지 않는다.

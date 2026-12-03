@@ -1,6 +1,11 @@
 #!/usr/bin/env bash
 # 로컬 MSA 실행 도우미 (compose.local-msa.yaml)
 #
+#   ./scripts/msa-local.sh migrate [--fresh|--from-monolith] [--provider openai|bedrock] [--both]
+#                                    최초 설정·선택적 로컬 데이터 이전·임베딩 준비(대화형 확인)
+#   ./scripts/msa-local.sh model openai|bedrock  누락 벡터 준비 후 모델 변경·AI 재생성
+#   ./scripts/msa-local.sh embed openai|bedrock|both|status  추가 색인 또는 읽기 전용 coverage
+#   ./scripts/msa-local.sh doctor     비밀값을 출력하지 않는 설정·기동 점검
 #   ./scripts/msa-local.sh start      전체 띄우기(서비스 4개·AI·gateway·DB·LocalStack)와 기동 확인, 접속 안내
 #   ./scripts/msa-local.sh frontend   프론트 개발 서버를 gateway에 붙여 실행(../weave-frontend, 이 창에서 계속 실행)
 #   ./scripts/msa-local.sh code       회원가입 인증번호·비밀번호 재설정 링크 보기(로컬은 메일 대신 identity 로그에 찍힘)
@@ -207,6 +212,10 @@ check_routes() {
 
 cmd="${1:-help}"
 case "$cmd" in
+  migrate|model|embed|doctor)
+    command -v python3 >/dev/null || { echo 'Python 3.9+ is required for local MSA maintenance.' >&2; exit 1; }
+    exec python3 "$root/scripts/msa-maintenance.py" "$@"
+    ;;
   start|up)
     need_repo weave-msa; need_repo weave-ai-agent; need_accounts_files
     ensure_env
@@ -296,6 +305,6 @@ EOF
     echo "서비스 DB·분리 벡터 DB·LocalStack 볼륨을 삭제했습니다."
     ;;
   *)
-    sed -n '2,14p' "$0" | sed 's/^# \{0,1\}//'
+    sed -n '2,19p' "$0" | sed 's/^# \{0,1\}//'
     ;;
 esac
