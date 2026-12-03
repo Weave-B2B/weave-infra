@@ -114,7 +114,7 @@ spec:
         - { protocol: TCP, port: 8000 }
 ---
 # ai-agent → MSA(weave-dev-msa) 내부 API
-#   지금은 내부 라우터(BACKEND_BASE_URL)만 쓴다. ai-agent가 서비스 주소 2개를 받게 되면 project·change를 직접 부른다
+#   project·change를 직접 부른다(BACKEND_PROJECT_BASE_URL·BACKEND_CHANGE_BASE_URL). internal-router는 제거 PR에서 뺀다
 apiVersion: networking.k8s.io/v1
 kind: NetworkPolicy
 metadata:
