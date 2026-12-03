@@ -1,4 +1,4 @@
-# dev MSA: weave-msa 레포의 서비스 4개(identity·project·billing·change) + ai-agent용 내부 라우터
+# dev MSA: weave-msa 레포의 서비스 4개(identity·project·billing·change)
 #   네임스페이스 weave-dev-msa. 모놀리스(weave-dev-backend)를 대신한다
 #   전환 순서·사전 준비·되돌리기는 같은 폴더의 README.md
 #
@@ -16,7 +16,6 @@ resources:
   - ../../../base/msa/project-service
   - ../../../base/msa/billing-service
   - ../../../base/msa/change-service
-  - ../../../base/msa/internal-router
   - secret-store.yaml
   - external-secret.yaml
   - network-policy.yaml

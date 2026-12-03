@@ -114,7 +114,7 @@ spec:
         - { protocol: TCP, port: 8000 }
 ---
 # ai-agent → MSA(weave-dev-msa) 내부 API
-#   project·change를 직접 부른다(BACKEND_PROJECT_BASE_URL·BACKEND_CHANGE_BASE_URL). internal-router는 제거 PR에서 뺀다
+#   project·change를 직접 부른다(BACKEND_PROJECT_BASE_URL·BACKEND_CHANGE_BASE_URL)
 apiVersion: networking.k8s.io/v1
 kind: NetworkPolicy
 metadata:
@@ -131,6 +131,6 @@ spec:
               kubernetes.io/metadata.name: weave-dev-msa
           podSelector:
             matchExpressions:
-              - { key: app.kubernetes.io/name, operator: In, values: [internal-router, project-service, change-service] }
+              - { key: app.kubernetes.io/name, operator: In, values: [project-service, change-service] }
       ports:
         - { protocol: TCP, port: 8080 }

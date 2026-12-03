@@ -1,6 +1,6 @@
 # dev MSA (weave-dev-msa)
 
-모놀리스(`weave-dev-backend`)를 대신하는 MSA 서비스 4개와 ai-agent용 내부 라우터입니다. 이미지는 weave-msa 레포 CI가 서비스별 ECR 저장소(`weave-<서비스>`)에 올립니다.
+모놀리스(`weave-dev-backend`)를 대신하는 MSA 서비스 4개입니다. 이미지는 weave-msa 레포 CI가 서비스별 ECR 저장소(`weave-<서비스>`)에 올립니다.
 
 | 리소스 | 주소(클러스터 안) | 하는 일 |
 |---|---|---|
@@ -8,11 +8,9 @@
 | `project-service` | `http://project-service.weave-dev-msa:8080` | 프로젝트·문서·기준선·단가표, S3, SQS index 큐 |
 | `billing-service` | `http://billing-service.weave-dev-msa:8080` | 실행·검수·청구 |
 | `change-service` | `http://change-service.weave-dev-msa:8080` | 변경 요청·범위·견적·합의·실행·AI 분석·Gmail, SQS analysis 큐 |
-| `internal-router` | `http://internal-router.weave-dev-msa:8080` | ai-agent의 `/internal/v1/**` 호출을 project·change로 나눠 보냄 (임시) |
 
 ```
 k8s/base/msa/<서비스>/      Deployment, Service, HPA, PDB, ServiceAccount, monitoring 수집 허용 (base/backend와 같은 구조)
-k8s/base/msa/internal-router/  nginx 설정과 Deployment·Service
 k8s/overlays/dev/msa/
   kustomization.yaml        네임스페이스, 이미지 태그, configMapGenerator(common.env + <서비스>.env)
   common.env, <서비스>.env   설정 (모놀리스 config.env를 서비스별로 나눔)
@@ -29,7 +27,7 @@ k8s/overlays/dev/msa/
 
 - **1단계 PR**(이 폴더를 처음 추가한 PR): MSA를 띄우되 외부 트래픽·SQS·Gmail은 끈 상태. 모놀리스는 계속 운영한다
 - **1.5단계**(PR 없음): 모놀리스를 내리고 데이터를 옮긴다. 점검 시간은 여기부터 2단계 확인까지다
-- **2단계 PR**: Ingress를 켜고 SQS·Gmail을 켜고 ai-agent를 내부 라우터로 돌린다
+- **2단계 PR**: Ingress를 켜고 SQS·Gmail을 켜고 ai-agent를 내부 라우터로 돌린다 (라우터는 전환 뒤 ai-agent가 project·change를 직접 부르게 되면서 제거함)
 
 데이터를 옮기기 전에 MSA가 요청·큐 메시지를 받으면, 아직 없는 데이터로 처리하다 실패하거나 빈 스키마에 데이터가 먼저 생겨 이전 스크립트가 중단됩니다(대상 테이블이 비어 있어야 함). 그래서 1단계는 조용히 띄우기만 합니다.
 
@@ -134,7 +132,7 @@ k8s/overlays/dev/msa/
      --policy-document file://eks/iam/argocd-image-updater-ecr-policy.json   # weave-infra 폴더에서 실행
    ```
 
-5. **노드 여유 확인**: 서비스 4개 + 라우터의 메모리 requests 합은 약 2.3Gi(identity·billing 512Mi, project·change 640Mi, 라우터 32Mi)로 모놀리스(768Mi)보다 큽니다
+5. **노드 여유 확인**: 서비스 4개의 메모리 requests 합은 약 2.3Gi(identity·billing 512Mi, project·change 640Mi)로 모놀리스(768Mi)보다 큽니다
 
    ```bash
    kubectl describe nodes | grep -A8 "Allocated resources"
@@ -198,7 +196,7 @@ k8s/overlays/dev/msa/
 - `overlays/dev/msa/kustomization.yaml`: `ingress.yaml` 주석 해제
 - `overlays/dev/msa/project.env`: `SQS_ENABLED=true`
 - `overlays/dev/msa/change.env`: `SQS_ENABLED=true`, `GMAIL_ENABLED=true`
-- `overlays/dev/ai-agent/config.env`: `BACKEND_BASE_URL=http://internal-router.weave-dev-msa:8080`
+- `overlays/dev/ai-agent/config.env`: `BACKEND_BASE_URL=http://internal-router.weave-dev-msa:8080` (당시. 지금은 `BACKEND_PROJECT_BASE_URL`·`BACKEND_CHANGE_BASE_URL`로 project·change를 직접 부른다)
 
 머지하면 Argo CD가 msa·ai-agent를 자동으로 맞춥니다. 그다음 **모놀리스 Ingress를 직접 지웁니다**. 모놀리스 Ingress(`/api`, group.order 0)가 남아 있으면 MSA 규칙(10~90)보다 먼저 평가되어 요청이 꺼진 모놀리스로 갑니다. weave-dev-backend는 자동 동기화가 꺼져 있어 Git에서 지워도 클러스터에서 지워지지 않습니다. Git에는 되돌리기용으로 남겨 둡니다.
 
@@ -211,8 +209,8 @@ kubectl get ingress -n weave-dev-msa       # 4개 모두 같은 ALB 주소
 
 - [ ] 기존 로그인 사용자가 다시 로그인하지 않아도 동작 (HS256 토큰·refresh 쿠키), 새 로그인 토큰은 RS256
 - [ ] 회사 구성원·프로젝트 멤버 목록 (`/api/v1/projects/{id}/members` → identity)
-- [ ] 프로젝트 목록·상세, 문서 업로드 → 색인 완료 (S3·SQS index·ai-agent → 내부 라우터 → project)
-- [ ] 변경 요청 등록·목록, AI 분석 요청 → 결과 (SQS analysis·ai-agent → 내부 라우터 → change)
+- [ ] 프로젝트 목록·상세, 문서 업로드 → 색인 완료 (S3·SQS index·ai-agent → project)
+- [ ] 변경 요청 등록·목록, AI 분석 요청 → 결과 (SQS analysis·ai-agent → change)
 - [ ] 오케스트레이션 실행, 견적 계산
 - [ ] 합의 확정 → 기준선 생성 → 재분석 표시
 - [ ] Gmail 연결·수신 (`/api/v1/mail/**` → change)
@@ -229,14 +227,13 @@ kubectl patch application weave-dev-backend -n argocd --type merge \
 kubectl -n weave-dev-backend scale deploy weave-backend --replicas=1
 ```
 
-그다음 2단계 PR을 revert합니다(ai-agent 주소를 모놀리스로, MSA의 SQS·Gmail 끄기). 두 쪽이 같은 SQS 큐를 읽지 않도록 revert가 배포된 것을 확인합니다.
+그다음 2단계 PR을 revert합니다(MSA의 SQS·Gmail 끄기). ai-agent 주소는 `config.env`에서 `BACKEND_PROJECT_BASE_URL`·`BACKEND_CHANGE_BASE_URL`을 지우고 `BACKEND_BASE_URL=http://weave-backend.weave-dev-backend:8080`으로 되돌립니다. 두 쪽이 같은 SQS 큐를 읽지 않도록 revert가 배포된 것을 확인합니다.
 
 전환 뒤 MSA에만 쓰인 데이터(새 가입자, 새 변경 요청 등)는 `public`에 반영되지 않습니다. 확인 단계에서 문제가 나왔을 때만 되돌립니다.
 
 ## 전환 후 정리 (후속)
 
 - 안정되면 `weave-dev-backend` Application·overlay, ai-agent 쪽 backend NetworkPolicy, `argocd/image-updater.yaml`의 backend 항목을 지운다
-- ai-agent가 서비스 주소 2개(`BACKEND_PROJECT_BASE_URL`, `BACKEND_CHANGE_BASE_URL`)를 받게 되면 `internal-router`를 지운다 (AI 파트 요청 문서 참고)
 - 모놀리스 앱 계정(`weave-dev-app-db-credentials`)과 `public`의 옛 테이블 정리
 - access 토큰 TTL이 지나면 `APP_JWT_SECRET_BASE64`(HS256) 병행 종료 (weave-msa `docs/cutover/identity-service.md`)
 - 서비스별 Secret·IAM 역할 분리, Grafana 대시보드의 `application` 라벨을 서비스별로

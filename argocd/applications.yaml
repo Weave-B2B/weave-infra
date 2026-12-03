@@ -51,7 +51,7 @@ spec:
     syncOptions:
       - ApplyOutOfSyncOnly=true
 ---
-# MSA 서비스 4개(identity·project·billing·change) + ai-agent용 내부 라우터
+# MSA 서비스 4개(identity·project·billing·change)
 apiVersion: argoproj.io/v1alpha1
 kind: Application
 metadata:

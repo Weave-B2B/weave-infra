@@ -20,7 +20,7 @@ spec:
       ports:
         - { protocol: TCP, port: 8080 }
 ---
-# 2) 네임스페이스 안 서비스 간 내부 API (/internal/v1/**, X-Internal-Token). 내부 라우터 → project·change 포함
+# 2) 네임스페이스 안 서비스 간 내부 API (/internal/v1/**, X-Internal-Token)
 apiVersion: networking.k8s.io/v1
 kind: NetworkPolicy
 metadata:
@@ -56,8 +56,7 @@ spec:
       ports:
         - { protocol: TCP, port: 5432 }
 ---
-# 4) ai-agent(weave-dev-ai-agent) → 내부 라우터·project·change 8080
-#    지금은 내부 라우터만 쓴다. project·change는 ai-agent가 서비스 주소 2개를 받게 되면 직접 부른다
+# 4) ai-agent(weave-dev-ai-agent) → project·change 8080 (BACKEND_PROJECT_BASE_URL·BACKEND_CHANGE_BASE_URL)
 apiVersion: networking.k8s.io/v1
 kind: NetworkPolicy
 metadata:
@@ -65,7 +64,7 @@ metadata:
 spec:
   podSelector:
     matchExpressions:
-      - { key: app.kubernetes.io/name, operator: In, values: [internal-router, project-service, change-service] }
+      - { key: app.kubernetes.io/name, operator: In, values: [project-service, change-service] }
   policyTypes: ["Ingress"]
   ingress:
     - from:
