@@ -69,6 +69,16 @@
                   "color": "green"
                 }
               }
+            },
+            {
+              "type": "special",
+              "options": {
+                "match": "null+nan",
+                "result": {
+                  "text": "UNKNOWN",
+                  "color": "gray"
+                }
+              }
             }
           ],
           "thresholds": {
@@ -152,6 +162,16 @@
                   "color": "green"
                 }
               }
+            },
+            {
+              "type": "special",
+              "options": {
+                "match": "null+nan",
+                "result": {
+                  "text": "UNKNOWN",
+                  "color": "gray"
+                }
+              }
             }
           ],
           "thresholds": {
@@ -221,7 +241,19 @@
           "noValue": "UNKNOWN",
           "color": {
             "mode": "palette-classic"
-          }
+          },
+          "mappings": [
+            {
+              "type": "special",
+              "options": {
+                "match": "null+nan",
+                "result": {
+                  "text": "UNKNOWN",
+                  "color": "gray"
+                }
+              }
+            }
+          ]
         },
         "overrides": []
       },
@@ -276,7 +308,19 @@
           "noValue": "UNKNOWN",
           "color": {
             "mode": "palette-classic"
-          }
+          },
+          "mappings": [
+            {
+              "type": "special",
+              "options": {
+                "match": "null+nan",
+                "result": {
+                  "text": "UNKNOWN",
+                  "color": "gray"
+                }
+              }
+            }
+          ]
         },
         "overrides": []
       },
@@ -343,8 +387,21 @@
           "min": 0,
           "noValue": "UNKNOWN",
           "color": {
-            "mode": "palette-classic"
-          }
+            "mode": "fixed",
+            "fixedColor": "gray"
+          },
+          "mappings": [
+            {
+              "type": "special",
+              "options": {
+                "match": "null+nan",
+                "result": {
+                  "text": "UNKNOWN",
+                  "color": "gray"
+                }
+              }
+            }
+          ]
         },
         "overrides": []
       },
@@ -352,7 +409,7 @@
         "reduceOptions": {
           "values": false,
           "calcs": [
-            "lastNotNull"
+            "last"
           ],
           "fields": ""
         },
@@ -368,7 +425,7 @@
             "type": "prometheus",
             "uid": "${DS_PROMETHEUS}"
           },
-          "expr": "sum(rate(http_requests_total{application=\"weave-ai\",environment=\"dev\",handler!~\"/health|/metrics\"}[$__rate_interval]))",
+          "expr": "sum(rate(http_requests_total{application=\"weave-ai\",environment=\"dev\",handler!~\"/health|/metrics\"}[5m]))",
           "legendFormat": "req/s",
           "format": "time_series",
           "instant": true,
@@ -398,9 +455,22 @@
           "min": 0,
           "noValue": "UNKNOWN",
           "color": {
-            "mode": "palette-classic"
+            "mode": "fixed",
+            "fixedColor": "gray"
           },
-          "max": 100
+          "max": 100,
+          "mappings": [
+            {
+              "type": "special",
+              "options": {
+                "match": "null+nan",
+                "result": {
+                  "text": "UNKNOWN",
+                  "color": "gray"
+                }
+              }
+            }
+          ]
         },
         "overrides": []
       },
@@ -408,7 +478,7 @@
         "reduceOptions": {
           "values": false,
           "calcs": [
-            "lastNotNull"
+            "last"
           ],
           "fields": ""
         },
@@ -424,7 +494,7 @@
             "type": "prometheus",
             "uid": "${DS_PROMETHEUS}"
           },
-          "expr": "100 * ((sum(rate(http_requests_total{application=\"weave-ai\",environment=\"dev\",handler!~\"/health|/metrics\",status=~\"4..\"}[$__rate_interval]))) or (0 * (sum(rate(http_requests_total{application=\"weave-ai\",environment=\"dev\",handler!~\"/health|/metrics\"}[$__rate_interval]))))) / (sum(rate(http_requests_total{application=\"weave-ai\",environment=\"dev\",handler!~\"/health|/metrics\"}[$__rate_interval])))",
+          "expr": "100 * ((sum(rate(http_requests_total{application=\"weave-ai\",environment=\"dev\",handler!~\"/health|/metrics\",status=~\"4..\"}[5m]))) or (0 * (sum(rate(http_requests_total{application=\"weave-ai\",environment=\"dev\",handler!~\"/health|/metrics\"}[5m]))))) / (sum(rate(http_requests_total{application=\"weave-ai\",environment=\"dev\",handler!~\"/health|/metrics\"}[5m])))",
           "legendFormat": "4xx",
           "format": "time_series",
           "instant": true,
@@ -454,9 +524,22 @@
           "min": 0,
           "noValue": "UNKNOWN",
           "color": {
-            "mode": "palette-classic"
+            "mode": "fixed",
+            "fixedColor": "gray"
           },
-          "max": 100
+          "max": 100,
+          "mappings": [
+            {
+              "type": "special",
+              "options": {
+                "match": "null+nan",
+                "result": {
+                  "text": "UNKNOWN",
+                  "color": "gray"
+                }
+              }
+            }
+          ]
         },
         "overrides": []
       },
@@ -464,7 +547,7 @@
         "reduceOptions": {
           "values": false,
           "calcs": [
-            "lastNotNull"
+            "last"
           ],
           "fields": ""
         },
@@ -480,7 +563,7 @@
             "type": "prometheus",
             "uid": "${DS_PROMETHEUS}"
           },
-          "expr": "100 * ((sum(rate(http_requests_total{application=\"weave-ai\",environment=\"dev\",handler!~\"/health|/metrics\",status=~\"5..\"}[$__rate_interval]))) or (0 * (sum(rate(http_requests_total{application=\"weave-ai\",environment=\"dev\",handler!~\"/health|/metrics\"}[$__rate_interval]))))) / (sum(rate(http_requests_total{application=\"weave-ai\",environment=\"dev\",handler!~\"/health|/metrics\"}[$__rate_interval])))",
+          "expr": "100 * ((sum(rate(http_requests_total{application=\"weave-ai\",environment=\"dev\",handler!~\"/health|/metrics\",status=~\"5..\"}[5m]))) or (0 * (sum(rate(http_requests_total{application=\"weave-ai\",environment=\"dev\",handler!~\"/health|/metrics\"}[5m]))))) / (sum(rate(http_requests_total{application=\"weave-ai\",environment=\"dev\",handler!~\"/health|/metrics\"}[5m])))",
           "legendFormat": "5xx",
           "format": "time_series",
           "instant": true,
@@ -510,8 +593,21 @@
           "min": 0,
           "noValue": "UNKNOWN",
           "color": {
-            "mode": "palette-classic"
-          }
+            "mode": "fixed",
+            "fixedColor": "gray"
+          },
+          "mappings": [
+            {
+              "type": "special",
+              "options": {
+                "match": "null+nan",
+                "result": {
+                  "text": "UNKNOWN",
+                  "color": "gray"
+                }
+              }
+            }
+          ]
         },
         "overrides": []
       },
@@ -519,7 +615,7 @@
         "reduceOptions": {
           "values": false,
           "calcs": [
-            "lastNotNull"
+            "last"
           ],
           "fields": ""
         },
@@ -535,7 +631,7 @@
             "type": "prometheus",
             "uid": "${DS_PROMETHEUS}"
           },
-          "expr": "1000 * sum(rate(http_request_duration_seconds_sum{application=\"weave-ai\",environment=\"dev\",handler!~\"/health|/metrics\"}[$__rate_interval])) / sum(rate(http_request_duration_seconds_count{application=\"weave-ai\",environment=\"dev\",handler!~\"/health|/metrics\"}[$__rate_interval]))",
+          "expr": "1000 * sum(rate(http_request_duration_seconds_sum{application=\"weave-ai\",environment=\"dev\",handler!~\"/health|/metrics\"}[5m])) / sum(rate(http_request_duration_seconds_count{application=\"weave-ai\",environment=\"dev\",handler!~\"/health|/metrics\"}[5m]))",
           "legendFormat": "평균",
           "format": "time_series",
           "instant": true,
@@ -574,7 +670,19 @@
             "showPoints": "auto",
             "pointSize": 4,
             "spanNulls": false
-          }
+          },
+          "mappings": [
+            {
+              "type": "special",
+              "options": {
+                "match": "null+nan",
+                "result": {
+                  "text": "UNKNOWN",
+                  "color": "gray"
+                }
+              }
+            }
+          ]
         },
         "overrides": []
       },
@@ -600,7 +708,7 @@
             "type": "prometheus",
             "uid": "${DS_PROMETHEUS}"
           },
-          "expr": "sum by (status) (rate(http_requests_total{application=\"weave-ai\",environment=\"dev\",handler!~\"/health|/metrics\"}[$__rate_interval]))",
+          "expr": "sum by (status) (rate(http_requests_total{application=\"weave-ai\",environment=\"dev\",handler!~\"/health|/metrics\"}[5m]))",
           "legendFormat": "HTTP {{status}}",
           "format": "time_series",
           "instant": false,
@@ -639,7 +747,19 @@
             "showPoints": "auto",
             "pointSize": 4,
             "spanNulls": false
-          }
+          },
+          "mappings": [
+            {
+              "type": "special",
+              "options": {
+                "match": "null+nan",
+                "result": {
+                  "text": "UNKNOWN",
+                  "color": "gray"
+                }
+              }
+            }
+          ]
         },
         "overrides": []
       },
@@ -665,7 +785,7 @@
             "type": "prometheus",
             "uid": "${DS_PROMETHEUS}"
           },
-          "expr": "1000 * sum by (handler) (rate(http_request_duration_seconds_sum{application=\"weave-ai\",environment=\"dev\",handler!~\"/health|/metrics\"}[$__rate_interval])) / sum by (handler) (rate(http_request_duration_seconds_count{application=\"weave-ai\",environment=\"dev\",handler!~\"/health|/metrics\"}[$__rate_interval]))",
+          "expr": "1000 * sum by (handler) (rate(http_request_duration_seconds_sum{application=\"weave-ai\",environment=\"dev\",handler!~\"/health|/metrics\"}[5m])) / sum by (handler) (rate(http_request_duration_seconds_count{application=\"weave-ai\",environment=\"dev\",handler!~\"/health|/metrics\"}[5m]))",
           "legendFormat": "{{handler}}",
           "format": "time_series",
           "instant": false,
@@ -696,7 +816,19 @@
           "noValue": "UNKNOWN",
           "color": {
             "mode": "palette-classic"
-          }
+          },
+          "mappings": [
+            {
+              "type": "special",
+              "options": {
+                "match": "null+nan",
+                "result": {
+                  "text": "UNKNOWN",
+                  "color": "gray"
+                }
+              }
+            }
+          ]
         },
         "overrides": []
       },
@@ -745,7 +877,19 @@
           "noValue": "UNKNOWN",
           "color": {
             "mode": "palette-classic"
-          }
+          },
+          "mappings": [
+            {
+              "type": "special",
+              "options": {
+                "match": "null+nan",
+                "result": {
+                  "text": "UNKNOWN",
+                  "color": "gray"
+                }
+              }
+            }
+          ]
         },
         "overrides": []
       },
@@ -815,7 +959,19 @@
             "showPoints": "auto",
             "pointSize": 4,
             "spanNulls": false
-          }
+          },
+          "mappings": [
+            {
+              "type": "special",
+              "options": {
+                "match": "null+nan",
+                "result": {
+                  "text": "UNKNOWN",
+                  "color": "gray"
+                }
+              }
+            }
+          ]
         },
         "overrides": []
       },
@@ -880,7 +1036,19 @@
             "showPoints": "auto",
             "pointSize": 4,
             "spanNulls": false
-          }
+          },
+          "mappings": [
+            {
+              "type": "special",
+              "options": {
+                "match": "null+nan",
+                "result": {
+                  "text": "UNKNOWN",
+                  "color": "gray"
+                }
+              }
+            }
+          ]
         },
         "overrides": []
       },
@@ -958,7 +1126,19 @@
             "showPoints": "always",
             "pointSize": 5,
             "spanNulls": false
-          }
+          },
+          "mappings": [
+            {
+              "type": "special",
+              "options": {
+                "match": "null+nan",
+                "result": {
+                  "text": "UNKNOWN",
+                  "color": "gray"
+                }
+              }
+            }
+          ]
         },
         "overrides": []
       },
@@ -1054,7 +1234,19 @@
             "showPoints": "always",
             "pointSize": 5,
             "spanNulls": false
-          }
+          },
+          "mappings": [
+            {
+              "type": "special",
+              "options": {
+                "match": "null+nan",
+                "result": {
+                  "text": "UNKNOWN",
+                  "color": "gray"
+                }
+              }
+            }
+          ]
         },
         "overrides": []
       },
@@ -1150,7 +1342,19 @@
             "showPoints": "always",
             "pointSize": 5,
             "spanNulls": false
-          }
+          },
+          "mappings": [
+            {
+              "type": "special",
+              "options": {
+                "match": "null+nan",
+                "result": {
+                  "text": "UNKNOWN",
+                  "color": "gray"
+                }
+              }
+            }
+          ]
         },
         "overrides": []
       },
@@ -1246,7 +1450,19 @@
             "showPoints": "always",
             "pointSize": 5,
             "spanNulls": false
-          }
+          },
+          "mappings": [
+            {
+              "type": "special",
+              "options": {
+                "match": "null+nan",
+                "result": {
+                  "text": "UNKNOWN",
+                  "color": "gray"
+                }
+              }
+            }
+          ]
         },
         "overrides": []
       },

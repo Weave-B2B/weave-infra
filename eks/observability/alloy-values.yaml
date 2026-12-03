@@ -10,6 +10,7 @@ rbac:
   create: true
   namespaces:
     - weave-dev-backend
+    - weave-dev-msa
     - weave-dev-ai-agent
   rules:
     - apiGroups: [""]
@@ -43,7 +44,7 @@ alloy:
         role = "pod"
 
         namespaces {
-          names = ["weave-dev-backend", "weave-dev-ai-agent"]
+          names = ["weave-dev-backend", "weave-dev-msa", "weave-dev-ai-agent"]
         }
       }
 
