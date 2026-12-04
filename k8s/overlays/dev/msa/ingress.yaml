@@ -151,6 +151,13 @@ spec:
                 name: change-service
                 port:
                   name: http
+          - path: /api/v1/integrations*
+            pathType: ImplementationSpecific
+            backend:
+              service:
+                name: change-service
+                port:
+                  name: http
 ---
 apiVersion: networking.k8s.io/v1
 kind: Ingress
