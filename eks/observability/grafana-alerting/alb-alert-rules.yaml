@@ -1,0 +1,522 @@
+apiVersion: 1
+groups:
+    - orgId: 1
+      name: weave-cloudwatch
+      folder: 00-weave
+      interval: 1m
+      rules:
+        - uid: eg5uf73smydq8a
+          title: WeaveALBHealthyTargetsUnavailable-billing
+          condition: C
+          data:
+            - refId: A
+              relativeTimeRange:
+                from: 600
+                to: 0
+              datasourceUid: eg4r6nrmoh14wa
+              model:
+                datasource:
+                    type: cloudwatch
+                    uid: eg4r6nrmoh14wa
+                dimensions:
+                    LoadBalancer: app/weave-shared-alb/dfc1e6bd6332b9d0
+                    TargetGroup: targetgroup/k8s-weavedev-billings-12669aed4d/662d5ae548336baf
+                expression: ""
+                id: ""
+                instant: true
+                intervalMs: 1000
+                label: ""
+                logGroups: []
+                matchExact: true
+                maxDataPoints: 43200
+                metricEditorMode: 0
+                metricName: HealthyHostCount
+                metricQueryType: 0
+                namespace: AWS/ApplicationELB
+                period: "60"
+                queryLanguage: CWLI
+                queryMode: Metrics
+                refId: A
+                region: ap-northeast-2
+                sqlExpression: ""
+                statistic: Minimum
+            - refId: reducer
+              queryType: expression
+              datasourceUid: __expr__
+              model:
+                conditions:
+                    - evaluator:
+                        params:
+                            - 0
+                            - 0
+                        type: gt
+                      operator:
+                        type: and
+                      query:
+                        params: []
+                      reducer:
+                        params: []
+                        type: avg
+                      type: query
+                datasource:
+                    name: Expression
+                    type: __expr__
+                    uid: __expr__
+                expression: A
+                intervalMs: 1000
+                maxDataPoints: 43200
+                reducer: last
+                refId: reducer
+                type: reduce
+            - refId: C
+              queryType: expression
+              datasourceUid: __expr__
+              model:
+                conditions:
+                    - evaluator:
+                        params:
+                            - 1
+                        type: lt
+                      operator:
+                        type: and
+                      query:
+                        params:
+                            - C
+                      reducer:
+                        params: []
+                        type: last
+                      type: query
+                datasource:
+                    type: __expr__
+                    uid: __expr__
+                expression: reducer
+                intervalMs: 1000
+                maxDataPoints: 43200
+                refId: C
+                type: threshold
+          noDataState: NoData
+          execErrState: Error
+          for: 5m
+          annotations:
+            description: billing-service 대상 그룹의 정상 타깃 수가 0인 상태가 5분 지속되었습니다. billing-service Pod의 준비 상태와 ALB 헬스체크 결과를 확인하세요.
+            summary: billing-service · ALB 정상 타깃 없음
+          labels:
+            alert_category: alb-health
+            environment: dev
+            notification: weave-discord
+            severity: critical
+          isPaused: false
+          notification_settings:
+            receiver: weave-external-alertmanager
+        - uid: bg68ia9agkum8f
+          title: WeaveALBHealthyTargetsUnavailable-change
+          condition: C
+          data:
+            - refId: A
+              relativeTimeRange:
+                from: 600
+                to: 0
+              datasourceUid: eg4r6nrmoh14wa
+              model:
+                datasource:
+                    type: cloudwatch
+                    uid: eg4r6nrmoh14wa
+                dimensions:
+                    LoadBalancer: app/weave-shared-alb/dfc1e6bd6332b9d0
+                    TargetGroup: targetgroup/k8s-weavedev-changese-ea8908a364/2955adbdcd033042
+                expression: ""
+                id: ""
+                instant: true
+                intervalMs: 1000
+                label: ""
+                logGroups: []
+                matchExact: true
+                maxDataPoints: 43200
+                metricEditorMode: 0
+                metricName: HealthyHostCount
+                metricQueryType: 0
+                namespace: AWS/ApplicationELB
+                period: "60"
+                queryLanguage: CWLI
+                queryMode: Metrics
+                refId: A
+                region: ap-northeast-2
+                sqlExpression: ""
+                statistic: Minimum
+            - refId: reducer
+              queryType: expression
+              datasourceUid: __expr__
+              model:
+                conditions:
+                    - evaluator:
+                        params:
+                            - 0
+                            - 0
+                        type: gt
+                      operator:
+                        type: and
+                      query:
+                        params: []
+                      reducer:
+                        params: []
+                        type: avg
+                      type: query
+                datasource:
+                    name: Expression
+                    type: __expr__
+                    uid: __expr__
+                expression: A
+                intervalMs: 1000
+                maxDataPoints: 43200
+                reducer: last
+                refId: reducer
+                type: reduce
+            - refId: C
+              queryType: expression
+              datasourceUid: __expr__
+              model:
+                conditions:
+                    - evaluator:
+                        params:
+                            - 1
+                        type: lt
+                      operator:
+                        type: and
+                      query:
+                        params:
+                            - C
+                      reducer:
+                        params: []
+                        type: last
+                      type: query
+                datasource:
+                    type: __expr__
+                    uid: __expr__
+                expression: reducer
+                intervalMs: 1000
+                maxDataPoints: 43200
+                refId: C
+                type: threshold
+          noDataState: NoData
+          execErrState: Error
+          for: 5m
+          annotations:
+            description: change-service 대상 그룹의 정상 타깃 수가 0인 상태가 5분 지속되었습니다. change-service Pod의 준비 상태와 ALB 헬스체크 결과를 확인하세요.
+            summary: change-service · ALB 정상 타깃 없음
+          labels:
+            alert_category: alb-health
+            environment: dev
+            notification: weave-discord
+            severity: critical
+          isPaused: false
+          notification_settings:
+            receiver: weave-external-alertmanager
+        - uid: cg68ijker67swd
+          title: WeaveALBHealthyTargetsUnavailable-identity
+          condition: C
+          data:
+            - refId: A
+              relativeTimeRange:
+                from: 600
+                to: 0
+              datasourceUid: eg4r6nrmoh14wa
+              model:
+                datasource:
+                    type: cloudwatch
+                    uid: eg4r6nrmoh14wa
+                dimensions:
+                    LoadBalancer: app/weave-shared-alb/dfc1e6bd6332b9d0
+                    TargetGroup: targetgroup/k8s-weavedev-identity-95ea28f73b/7300e15158c6dc8f
+                expression: ""
+                id: ""
+                instant: true
+                intervalMs: 1000
+                label: ""
+                logGroups: []
+                matchExact: true
+                maxDataPoints: 43200
+                metricEditorMode: 0
+                metricName: HealthyHostCount
+                metricQueryType: 0
+                namespace: AWS/ApplicationELB
+                period: "60"
+                queryLanguage: CWLI
+                queryMode: Metrics
+                refId: A
+                region: ap-northeast-2
+                sqlExpression: ""
+                statistic: Minimum
+            - refId: reducer
+              queryType: expression
+              datasourceUid: __expr__
+              model:
+                conditions:
+                    - evaluator:
+                        params:
+                            - 0
+                            - 0
+                        type: gt
+                      operator:
+                        type: and
+                      query:
+                        params: []
+                      reducer:
+                        params: []
+                        type: avg
+                      type: query
+                datasource:
+                    name: Expression
+                    type: __expr__
+                    uid: __expr__
+                expression: A
+                intervalMs: 1000
+                maxDataPoints: 43200
+                reducer: last
+                refId: reducer
+                type: reduce
+            - refId: C
+              queryType: expression
+              datasourceUid: __expr__
+              model:
+                conditions:
+                    - evaluator:
+                        params:
+                            - 1
+                        type: lt
+                      operator:
+                        type: and
+                      query:
+                        params:
+                            - C
+                      reducer:
+                        params: []
+                        type: last
+                      type: query
+                datasource:
+                    type: __expr__
+                    uid: __expr__
+                expression: reducer
+                intervalMs: 1000
+                maxDataPoints: 43200
+                refId: C
+                type: threshold
+          noDataState: NoData
+          execErrState: Error
+          for: 5m
+          annotations:
+            description: identity-service 대상 그룹의 정상 타깃 수가 0인 상태가 5분 지속되었습니다. identity-service Pod의 준비 상태와 ALB 헬스체크 결과를 확인하세요.
+            summary: identity-service · ALB 정상 타깃 없음
+          labels:
+            alert_category: alb-health
+            environment: dev
+            notification: weave-discord
+            severity: critical
+          isPaused: false
+          notification_settings:
+            receiver: weave-external-alertmanager
+        - uid: fg68j3bamdm9sa
+          title: WeaveALBHealthyTargetsUnavailable-project-3642
+          condition: C
+          data:
+            - refId: A
+              relativeTimeRange:
+                from: 600
+                to: 0
+              datasourceUid: eg4r6nrmoh14wa
+              model:
+                datasource:
+                    type: cloudwatch
+                    uid: eg4r6nrmoh14wa
+                dimensions:
+                    LoadBalancer: app/weave-shared-alb/dfc1e6bd6332b9d0
+                    TargetGroup: targetgroup/k8s-weavedev-projects-3642c01ab5/4972fa490dd6fcb1
+                expression: ""
+                id: ""
+                instant: true
+                intervalMs: 1000
+                label: ""
+                logGroups: []
+                matchExact: true
+                maxDataPoints: 43200
+                metricEditorMode: 0
+                metricName: HealthyHostCount
+                metricQueryType: 0
+                namespace: AWS/ApplicationELB
+                period: "60"
+                queryLanguage: CWLI
+                queryMode: Metrics
+                refId: A
+                region: ap-northeast-2
+                sqlExpression: ""
+                statistic: Minimum
+            - refId: reducer
+              queryType: expression
+              datasourceUid: __expr__
+              model:
+                conditions:
+                    - evaluator:
+                        params:
+                            - 0
+                            - 0
+                        type: gt
+                      operator:
+                        type: and
+                      query:
+                        params: []
+                      reducer:
+                        params: []
+                        type: avg
+                      type: query
+                datasource:
+                    name: Expression
+                    type: __expr__
+                    uid: __expr__
+                expression: A
+                intervalMs: 1000
+                maxDataPoints: 43200
+                reducer: last
+                refId: reducer
+                type: reduce
+            - refId: C
+              queryType: expression
+              datasourceUid: __expr__
+              model:
+                conditions:
+                    - evaluator:
+                        params:
+                            - 1
+                        type: lt
+                      operator:
+                        type: and
+                      query:
+                        params:
+                            - C
+                      reducer:
+                        params: []
+                        type: last
+                      type: query
+                datasource:
+                    type: __expr__
+                    uid: __expr__
+                expression: reducer
+                intervalMs: 1000
+                maxDataPoints: 43200
+                refId: C
+                type: threshold
+          noDataState: NoData
+          execErrState: Error
+          for: 5m
+          annotations:
+            description: project-service (3642) 대상 그룹의 정상 타깃 수가 0인 상태가 5분 지속되었습니다. project-service (3642) Pod의 준비 상태와 ALB 헬스체크 결과를 확인하세요.
+            summary: project-service · ALB 정상 타깃 없음 (3642)
+          labels:
+            alert_category: alb-health
+            environment: dev
+            notification: weave-discord
+            severity: critical
+          isPaused: false
+          notification_settings:
+            receiver: weave-external-alertmanager
+        - uid: ag68jgz5zl14wc
+          title: WeaveALBHealthyTargetsUnavailable-project-8483
+          condition: C
+          data:
+            - refId: A
+              relativeTimeRange:
+                from: 600
+                to: 0
+              datasourceUid: eg4r6nrmoh14wa
+              model:
+                datasource:
+                    type: cloudwatch
+                    uid: eg4r6nrmoh14wa
+                dimensions:
+                    LoadBalancer: app/weave-shared-alb/dfc1e6bd6332b9d0
+                    TargetGroup: targetgroup/k8s-weavedev-projects-8483e51364/6193516bca3eb7d8
+                expression: ""
+                id: ""
+                instant: true
+                intervalMs: 1000
+                label: ""
+                logGroups: []
+                matchExact: true
+                maxDataPoints: 43200
+                metricEditorMode: 0
+                metricName: HealthyHostCount
+                metricQueryType: 0
+                namespace: AWS/ApplicationELB
+                period: "60"
+                queryLanguage: CWLI
+                queryMode: Metrics
+                refId: A
+                region: ap-northeast-2
+                sqlExpression: ""
+                statistic: Minimum
+            - refId: reducer
+              queryType: expression
+              datasourceUid: __expr__
+              model:
+                conditions:
+                    - evaluator:
+                        params:
+                            - 0
+                            - 0
+                        type: gt
+                      operator:
+                        type: and
+                      query:
+                        params: []
+                      reducer:
+                        params: []
+                        type: avg
+                      type: query
+                datasource:
+                    name: Expression
+                    type: __expr__
+                    uid: __expr__
+                expression: A
+                intervalMs: 1000
+                maxDataPoints: 43200
+                reducer: last
+                refId: reducer
+                type: reduce
+            - refId: C
+              queryType: expression
+              datasourceUid: __expr__
+              model:
+                conditions:
+                    - evaluator:
+                        params:
+                            - 1
+                        type: lt
+                      operator:
+                        type: and
+                      query:
+                        params:
+                            - C
+                      reducer:
+                        params: []
+                        type: last
+                      type: query
+                datasource:
+                    type: __expr__
+                    uid: __expr__
+                expression: reducer
+                intervalMs: 1000
+                maxDataPoints: 43200
+                refId: C
+                type: threshold
+          noDataState: NoData
+          execErrState: Error
+          for: 5m
+          annotations:
+            description: project-service (8483) 대상 그룹의 정상 타깃 수가 0인 상태가 5분 지속되었습니다. project-service (8483) Pod의 준비 상태와 ALB 헬스체크 결과를 확인하세요.
+            summary: project-service · ALB 정상 타깃 없음 (8483)
+          labels:
+            alert_category: alb-health
+            environment: dev
+            notification: weave-discord
+            severity: critical
+          isPaused: false
+          notification_settings:
+            receiver: weave-external-alertmanager
