@@ -157,6 +157,7 @@ services:
       dockerfile: Dockerfile
     environment: &ai-environment
       RESULT_TRANSPORT: sqs
+      EVENT_LOG_SINK: stdout
       SQS_ENDPOINT: http://localstack:4566
       SQS_INDEX_REQUEST_URL: http://localstack:4566/000000000000/weave-dev-index-request
       SQS_INDEX_RESULT_URL: http://localstack:4566/000000000000/weave-dev-index-result
