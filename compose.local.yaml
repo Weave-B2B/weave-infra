@@ -21,6 +21,7 @@ x-ai-env: &ai-env
   AWS_ACCESS_KEY_ID: test
   AWS_SECRET_ACCESS_KEY: test
   RESULT_TRANSPORT: sqs
+  EVENT_LOG_SINK: stdout
   # 업로드한 문서 원본(S3=LocalStack). 색인할 때 워커가 여기서 파일을 읽는다
   S3_ENDPOINT: http://localstack:4566
   S3_ACCESS_KEY_ID: test
