@@ -2,6 +2,8 @@
 .env.msa
 .local-keys/
 .msa-backups/
+.msa-update/
+__pycache__/
 
 # IDE
 .idea/
