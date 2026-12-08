@@ -7,6 +7,9 @@
 #   ./scripts/msa-local.sh embed openai|bedrock|both|status  추가 색인 또는 읽기 전용 coverage
 #   ./scripts/msa-local.sh doctor     비밀값을 출력하지 않는 설정·기동 점검
 #   ./scripts/msa-local.sh start      전체 띄우기(서비스 4개·AI·gateway·DB·LocalStack)와 기동 확인, 접속 안내
+#   ./scripts/msa-local.sh update [all|ai|identity|project|billing|change|gateway] [--dry-run]  앱 레포 갱신·선택 빌드·정상 종료 후 교체
+#   ./scripts/msa-local.sh dev [all|ai|identity|project|billing|change|gateway] [--dry-run] [--root PATH] [--ai-repo PATH] [--msa-repo PATH] [--frontend-repo PATH]
+#                                    미커밋 로컬 작업 트리 스냅샷 빌드·안전한 교체(원격 갱신 없음)
 #   ./scripts/msa-local.sh frontend   프론트 개발 서버를 gateway에 붙여 실행(../weave-frontend, 이 창에서 계속 실행)
 #   ./scripts/msa-local.sh code       회원가입 인증번호·비밀번호 재설정 링크 보기(로컬은 메일 대신 identity 로그에 찍힘)
 #   ./scripts/msa-local.sh check      gateway를 통해 서비스 4개에 닿는지 확인
@@ -214,6 +217,15 @@ check_routes() {
 
 cmd="${1:-help}"
 case "$cmd" in
+  update)
+    shift
+    exec python3 "$root/scripts/msa-update.py" "$@"
+    ;;
+  dev)
+    command -v python3 >/dev/null || { echo 'Python 3.9+ is required for local MSA dev mode.' >&2; exit 1; }
+    shift
+    exec python3 "$root/scripts/msa-dev.py" "$@"
+    ;;
   migrate|model|embed|doctor)
     command -v python3 >/dev/null || { echo 'Python 3.9+ is required for local MSA maintenance.' >&2; exit 1; }
     exec python3 "$root/scripts/msa-maintenance.py" "$@"
@@ -307,6 +319,6 @@ EOF
     echo "서비스 DB·분리 벡터 DB·LocalStack 볼륨을 삭제했습니다."
     ;;
   *)
-    sed -n '2,19p' "$0" | sed 's/^# \{0,1\}//'
+    sed -n '2,21p' "$0" | sed 's/^# \{0,1\}//'
     ;;
 esac

@@ -12,7 +12,9 @@
 | --- | --- |
 | 모놀리스에서 최초 MSA 전환 (기존 데이터 이전) | `bash scripts/msa-migrate.sh --from-monolith --provider openai` 또는 `--provider bedrock` |
 | 데이터 없이 새 MSA 환경 구축 | `bash scripts/msa-migrate.sh --fresh --provider openai` 또는 `--provider bedrock` |
-| 기존 MSA 실행 / 최신 PR 반영 | `bash scripts/msa-local.sh start` |
+| 기존 MSA 실행 | `bash scripts/msa-local.sh start` |
+| 최신 앱 PR 반영·선택 빌드·안전한 교체 | `bash scripts/msa-local.sh update` (계획만: `update --dry-run`) |
+| 미커밋 로컬 코드·worktree 스냅샷 빌드·안전한 교체 | `bash scripts/msa-local.sh dev` (계획만: `dev --dry-run`) |
 | 프론트 실행 (별도 터미널) | `bash scripts/msa-local.sh frontend` |
 | OpenAI 전환 | `bash scripts/msa-local.sh model openai` |
 | Bedrock 전환 | `bash scripts/msa-local.sh model bedrock` |
@@ -33,8 +35,14 @@
 - 관련 PR의 dev 병합 및 호환 버전을 확인한다. `weave-infra`, `weave-ai-agent`, `weave-msa`, `weave-frontend`는 별도 레포다. 인프라만 업데이트해서 나머지 레포도 반영되었다고 가정하지 않는다.
 - 각 레포에서 `git status --short`로 작업 중인 변경을 확인한다. 사용자 변경이 있다면 덮어쓰거나 강제 checkout/reset하지 않는다. 사용자가 최신 dev 반영을 요청한 경우 깨끗한 레포에서 `git switch dev`, `git pull --ff-only origin dev`를 사용한다.
 - 최초 전환 스크립트는 weave-msa가 없을 때만 clone한다. 기존 레포는 자동 갱신하지 않는다. 기존 모놀리스 데이터 이전을 위해 weave-backend와 기존 컨테이너를 보존한다.
-- MSA/AI/Compose 소스 변경 후 `bash scripts/msa-local.sh start`를 사용한다. 내부에서 Docker Compose 빌드와 기동을 수행하므로 별도의 전체 재빌드가 필요하지 않다. 프론트는 개발 서버를 재실행하며 의존성 변경 시 npm ci를 수행한다.
+- 기존 환경의 최신 앱 PR 반영은 `bash scripts/msa-local.sh update`를 사용한다. 미커밋 변경이 없는 앱 레포의 dev를 fast-forward하고 변경된 앱만 빌드·정상 종료·재생성한다. AI API·worker는 같은 이미지로 교체하고 DB·큐는 유지한다. 인프라 자체는 자동 pull하지 않는다. 상세 범위·중단 복구는 [갱신 안내](docs/msa-local-update.md)를 따른다. 최초/전체 기동은 기존 `start`, 프론트는 의존성 변경 시 npm ci 후 개발 서버를 재실행한다.
 - 환경변수 변경은 단순 docker restart로 반영되지 않는다. 모델 전환 스크립트의 검증 및 컨테이너 재생성 기능을 사용한다.
+
+## 개발 에이전트의 수정·검증
+
+- [공통 개발·검증 절차](docs/agent-development-loop.md)에 따라 **관련 테스트 → 작업 코드 반영·안전한 교체 → 기동 확인·E2E → 결함 수정·재검증**을 진행한다. 문서만 바뀌면 실행 서버를 교체하지 않는다.
+- 현재 `update`와 `update --no-pull`은 깨끗한 checkout 전용이다. 미커밋 수정 코드나 별도 worktree를 반영할 때는 `bash scripts/msa-local.sh dev [--root PATH] [--ai-repo PATH] [--msa-repo PATH] [--frontend-repo PATH] [--dry-run]`을 사용한다(임시 커밋·stash/reset으로 `update`를 우회하지 않는다). `dev` 모드는 원격 pull·파일 감시 없이 명시한 작업 트리의 비공개 스냅샷을 빌드해 기존 `weave-local-msa` 스택의 변경된 앱만 안전하게 교체하며, FE는 기존 로컬 Vite 서버를 유지하고 실제 업무 E2E는 별도 검증한다.
+- 기존 작업·데이터와 승인 범위를 보존하고, 실제 수정 코드의 검증 결과와 미실행 범위를 구분해 보고한다. 별도 요청 없이 커밋·push·PR·병합·운영 배포는 하지 않는다.
 
 ## 데이터 및 비밀정보 보호
 
