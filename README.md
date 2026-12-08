@@ -188,6 +188,9 @@ docker exec weave-localstack awslocal sqs get-queue-attributes \
 
 ```bash
 ./scripts/msa-local.sh start      # 전체 띄우기 + 기동·경로 확인 + 접속 안내 (.env.msa가 없으면 만들어 줌)
+./scripts/msa-local.sh update --dry-run  # 현재 소스 기준 교체 계획만 확인(원격 갱신·교체 없음)
+./scripts/msa-local.sh update     # 앱 최신 dev 받기 → 선택 빌드 → 작업 종료 대기 → 앱 교체
+./scripts/msa-local.sh dev        # 미커밋 로컬 작업 트리·worktree 비공개 스냅샷 빌드 → 안전한 앱 교체(원격 pull 없음)
 ./scripts/msa-local.sh frontend   # 다른 창에서: 프론트를 gateway에 붙여 실행 → 브라우저 http://localhost:5173
 ./scripts/msa-local.sh code       # 회원가입 인증번호 보기 (로컬은 메일 대신 identity 로그에 찍힘)
 ./scripts/msa-local.sh status     # 컨테이너 상태와 큐에 쌓인 메시지 수
@@ -196,6 +199,8 @@ docker exec weave-localstack awslocal sqs get-queue-attributes \
 ./scripts/msa-local.sh accounts   # 서비스별 DB 계정이 생기기 전에 만든 데이터에 계정·권한 적용(데이터 유지)
 ./scripts/msa-local.sh stop       # 끄기 (데이터 유지). reset은 데이터까지 삭제
 ```
+
+기존 환경의 최신 코드 반영은 [로컬 갱신·교체 안내](docs/msa-local-update.md)를 따른다. `update ai` 또는 `dev ai`처럼 범위를 선택할 수 있으며, DB·큐·벡터 DB와 다른 검증 스택은 재생성하지 않는다. `dev` 모드는 원격 pull이나 파일 감시 없이 명시한 작업 경로의 미커밋 코드를 비공개 스냅샷으로 빌드하며, FE는 기존 로컬 Vite 개발 서버를 그대로 사용한다.
 
 화면에서 확인하는 순서: `start` → `frontend` → 브라우저에서 이메일로 회원가입(인증번호는 `code`) → 로그인 → 회사·프로젝트 만들기 → 변경 요청 등. 구글 로그인은 클라이언트 ID를 따로 넣지 않으면 안 되니 이메일 가입을 쓴다. 프론트는 `../weave-frontend`에 있어야 하고, 처음이면 `npm install`을 자동으로 한다.
 
