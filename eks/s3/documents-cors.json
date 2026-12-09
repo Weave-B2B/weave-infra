@@ -2,6 +2,8 @@
   "CORSRules": [
     {
       "AllowedOrigins": [
+        "https://zipercent.cloud",
+        "https://www.zipercent.cloud",
         "https://d1lrs3fw18miu9.cloudfront.net",
         "http://localhost:5173",
         "http://127.0.0.1:5173"
