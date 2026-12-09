@@ -1,0 +1,38 @@
+---
+apiVersion: monitoring.coreos.com/v1
+kind: PrometheusRule
+metadata:
+  name: weave-http-alerts
+  namespace: monitoring
+  labels:
+    release: weave-monitoring
+spec:
+  groups:
+  - name: weave.http
+    rules:
+    - alert: WeaveMSAHTTP5xxHigh
+      expr: sum by (namespace, application) (increase(http_server_requests_seconds_count{namespace="weave-dev-msa",environment="dev",application=~"(identity|project|change|billing)-service",uri!~"/livez|/readyz|/actuator.*",status=~"5.."}[5m]))
+        >= 5
+      for: 5m
+      labels:
+        severity: warning
+        environment: dev
+        notification: weave-discord
+      annotations:
+        summary: 'MSA 서버 오류 증가: {{ $labels.application }}'
+        description: 최근 5분 5xx 증가량이 5건 이상인 상태가 5분 지속되었습니다. 저트래픽도 건수 기준으로 감시합니다. 요청량·오류
+          로그·Trace를 확인하세요.
+    - alert: WeaveMSAHTTPMeanLatencyHigh
+      expr: (sum by (namespace, application) (increase(http_server_requests_seconds_sum{namespace="weave-dev-msa",environment="dev",application=~"(identity|project|change|billing)-service",uri!~"/livez|/readyz|/actuator.*"}[5m]))
+        / sum by (namespace, application) (increase(http_server_requests_seconds_count{namespace="weave-dev-msa",environment="dev",application=~"(identity|project|change|billing)-service",uri!~"/livez|/readyz|/actuator.*"}[5m]))
+        > 0.7) and (sum by (namespace, application) (increase(http_server_requests_seconds_count{namespace="weave-dev-msa",environment="dev",application=~"(identity|project|change|billing)-service",uri!~"/livez|/readyz|/actuator.*"}[5m]))
+        >= 20)
+      for: 5m
+      labels:
+        severity: warning
+        environment: dev
+        notification: weave-discord
+      annotations:
+        summary: 'MSA 평균 응답 지연: {{ $labels.application }}'
+        description: 최근 5분 요청 증가량이 20건 이상이고 평균 응답시간이 700ms를 초과한 상태가 5분 지속되었습니다. 느린
+          API·내부 호출·DB 연결 풀을 확인하세요.

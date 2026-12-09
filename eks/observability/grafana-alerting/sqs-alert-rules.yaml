@@ -1,0 +1,1063 @@
+apiVersion: 1
+groups:
+    - orgId: 1
+      name: weave-sqs
+      folder: 00-weave
+      interval: 1m
+      rules:
+        - uid: cg6q9eq7fu1vkc
+          title: WeaveSQSBacklogAge-index-request
+          condition: E
+          data:
+            - refId: A
+              relativeTimeRange:
+                from: 600
+                to: 0
+              datasourceUid: eg4r6nrmoh14wa
+              model:
+                datasource:
+                    type: cloudwatch
+                    uid: eg4r6nrmoh14wa
+                dimensions:
+                    QueueName: weave-dev-index-request
+                expression: ""
+                hide: false
+                id: ""
+                instant: true
+                intervalMs: 1000
+                label: weave-dev-index-request
+                logGroups: []
+                matchExact: true
+                maxDataPoints: 43200
+                metricEditorMode: 0
+                metricName: ApproximateAgeOfOldestMessage
+                metricQueryType: 0
+                namespace: AWS/SQS
+                period: "60"
+                queryLanguage: CWLI
+                queryMode: Metrics
+                refId: A
+                region: ap-northeast-2
+                sqlExpression: ""
+                statistic: Maximum
+            - refId: B
+              relativeTimeRange:
+                from: 600
+                to: 0
+              datasourceUid: eg4r6nrmoh14wa
+              model:
+                datasource:
+                    type: cloudwatch
+                    uid: eg4r6nrmoh14wa
+                dimensions:
+                    QueueName: weave-dev-index-request
+                expression: ""
+                hide: false
+                id: ""
+                instant: true
+                intervalMs: 1000
+                label: weave-dev-index-request
+                logGroups: []
+                matchExact: true
+                maxDataPoints: 43200
+                metricEditorMode: 0
+                metricName: ApproximateNumberOfMessagesVisible
+                metricQueryType: 0
+                namespace: AWS/SQS
+                period: "60"
+                queryLanguage: CWLI
+                queryMode: Metrics
+                refId: B
+                region: ap-northeast-2
+                sqlExpression: ""
+                statistic: Maximum
+            - refId: reducer
+              queryType: expression
+              datasourceUid: __expr__
+              model:
+                conditions:
+                    - evaluator:
+                        params:
+                            - 0
+                            - 0
+                        type: gt
+                      operator:
+                        type: and
+                      query:
+                        params: []
+                      reducer:
+                        params: []
+                        type: avg
+                      type: query
+                datasource:
+                    name: Expression
+                    type: __expr__
+                    uid: __expr__
+                expression: A
+                intervalMs: 1000
+                maxDataPoints: 43200
+                reducer: last
+                refId: reducer
+                type: reduce
+            - refId: D
+              datasourceUid: __expr__
+              model:
+                conditions:
+                    - evaluator:
+                        params:
+                            - 0
+                            - 0
+                        type: gt
+                      operator:
+                        type: and
+                      query:
+                        params: []
+                      reducer:
+                        params: []
+                        type: avg
+                      type: query
+                datasource:
+                    name: Expression
+                    type: __expr__
+                    uid: __expr__
+                expression: B
+                hide: false
+                intervalMs: 1000
+                maxDataPoints: 43200
+                reducer: last
+                refId: D
+                type: reduce
+            - refId: E
+              datasourceUid: __expr__
+              model:
+                conditions:
+                    - evaluator:
+                        params:
+                            - 0
+                            - 0
+                        type: gt
+                      operator:
+                        type: and
+                      query:
+                        params: []
+                      reducer:
+                        params: []
+                        type: avg
+                      type: query
+                datasource:
+                    name: Expression
+                    type: __expr__
+                    uid: __expr__
+                expression: ($reducer > 300) && ($D > 0)
+                hide: false
+                intervalMs: 1000
+                maxDataPoints: 43200
+                refId: E
+                type: math
+          noDataState: NoData
+          execErrState: Error
+          for: 3m
+          annotations:
+            description: weave-dev-index-request에 대기 메시지가 있고 최장 대기시간이 300초를 초과한 상태가 3분 지속되었습니다. Worker 상태·처리량·오류 로그를 확인하세요.
+            summary: 파싱 요청 큐 · 작업 대기 지연
+          labels:
+            alert_category: sqs-backlog
+            environment: dev
+            notification: weave-discord
+            queue_name: weave-dev-index-request
+            severity: warning
+          isPaused: false
+          notification_settings:
+            receiver: weave-external-alertmanager
+        - uid: fg6q9ochukyyob
+          title: WeaveSQSBacklogAge-analysis-request
+          condition: E
+          data:
+            - refId: A
+              relativeTimeRange:
+                from: 600
+                to: 0
+              datasourceUid: eg4r6nrmoh14wa
+              model:
+                datasource:
+                    type: cloudwatch
+                    uid: eg4r6nrmoh14wa
+                dimensions:
+                    QueueName: weave-dev-analysis-request
+                expression: ""
+                id: ""
+                instant: true
+                intervalMs: 1000
+                label: weave-dev-analysis-request
+                logGroups: []
+                matchExact: true
+                maxDataPoints: 43200
+                metricEditorMode: 0
+                metricName: ApproximateAgeOfOldestMessage
+                metricQueryType: 0
+                namespace: AWS/SQS
+                period: "60"
+                queryLanguage: CWLI
+                queryMode: Metrics
+                refId: A
+                region: ap-northeast-2
+                sqlExpression: ""
+                statistic: Maximum
+            - refId: B
+              relativeTimeRange:
+                from: 600
+                to: 0
+              datasourceUid: eg4r6nrmoh14wa
+              model:
+                datasource:
+                    type: cloudwatch
+                    uid: eg4r6nrmoh14wa
+                dimensions:
+                    QueueName: weave-dev-analysis-request
+                expression: ""
+                id: ""
+                instant: true
+                intervalMs: 1000
+                label: weave-dev-analysis-request
+                logGroups: []
+                matchExact: true
+                maxDataPoints: 43200
+                metricEditorMode: 0
+                metricName: ApproximateNumberOfMessagesVisible
+                metricQueryType: 0
+                namespace: AWS/SQS
+                period: "60"
+                queryLanguage: CWLI
+                queryMode: Metrics
+                refId: B
+                region: ap-northeast-2
+                sqlExpression: ""
+                statistic: Maximum
+            - refId: reducer
+              queryType: expression
+              datasourceUid: __expr__
+              model:
+                conditions:
+                    - evaluator:
+                        params:
+                            - 0
+                            - 0
+                        type: gt
+                      operator:
+                        type: and
+                      query:
+                        params: []
+                      reducer:
+                        params: []
+                        type: avg
+                      type: query
+                datasource:
+                    name: Expression
+                    type: __expr__
+                    uid: __expr__
+                expression: A
+                intervalMs: 1000
+                maxDataPoints: 43200
+                reducer: last
+                refId: reducer
+                type: reduce
+            - refId: D
+              datasourceUid: __expr__
+              model:
+                conditions:
+                    - evaluator:
+                        params:
+                            - 0
+                            - 0
+                        type: gt
+                      operator:
+                        type: and
+                      query:
+                        params: []
+                      reducer:
+                        params: []
+                        type: avg
+                      type: query
+                datasource:
+                    name: Expression
+                    type: __expr__
+                    uid: __expr__
+                expression: B
+                intervalMs: 1000
+                maxDataPoints: 43200
+                reducer: last
+                refId: D
+                type: reduce
+            - refId: E
+              datasourceUid: __expr__
+              model:
+                conditions:
+                    - evaluator:
+                        params:
+                            - 0
+                            - 0
+                        type: gt
+                      operator:
+                        type: and
+                      query:
+                        params: []
+                      reducer:
+                        params: []
+                        type: avg
+                      type: query
+                datasource:
+                    name: Expression
+                    type: __expr__
+                    uid: __expr__
+                expression: ($reducer > 600) && ($D > 0)
+                intervalMs: 1000
+                maxDataPoints: 43200
+                refId: E
+                type: math
+          noDataState: NoData
+          execErrState: Error
+          for: 3m
+          annotations:
+            description: weave-dev-analysis-request에 대기 메시지가 있고 최장 대기시간이 600초를 초과한 상태가 3분 지속되었습니다. Worker 상태·처리량·오류 로그를 확인하세요.
+            summary: 분석 요청 큐 · 작업 대기 지연
+          labels:
+            alert_category: sqs-backlog
+            environment: dev
+            notification: weave-discord
+            queue_name: weave-dev-analysis-request
+            severity: warning
+          isPaused: false
+          notification_settings:
+            receiver: weave-external-alertmanager
+        - uid: ag6q9x9sse5moe
+          title: WeaveSQSBacklogAge-index-result
+          condition: E
+          data:
+            - refId: A
+              relativeTimeRange:
+                from: 600
+                to: 0
+              datasourceUid: eg4r6nrmoh14wa
+              model:
+                datasource:
+                    type: cloudwatch
+                    uid: eg4r6nrmoh14wa
+                dimensions:
+                    QueueName: weave-dev-index-result
+                expression: ""
+                id: ""
+                instant: true
+                intervalMs: 1000
+                label: weave-dev-index-result
+                logGroups: []
+                matchExact: true
+                maxDataPoints: 43200
+                metricEditorMode: 0
+                metricName: ApproximateAgeOfOldestMessage
+                metricQueryType: 0
+                namespace: AWS/SQS
+                period: "60"
+                queryLanguage: CWLI
+                queryMode: Metrics
+                refId: A
+                region: ap-northeast-2
+                sqlExpression: ""
+                statistic: Maximum
+            - refId: B
+              relativeTimeRange:
+                from: 600
+                to: 0
+              datasourceUid: eg4r6nrmoh14wa
+              model:
+                datasource:
+                    type: cloudwatch
+                    uid: eg4r6nrmoh14wa
+                dimensions:
+                    QueueName: weave-dev-index-result
+                expression: ""
+                id: ""
+                instant: true
+                intervalMs: 1000
+                label: weave-dev-index-result
+                logGroups: []
+                matchExact: true
+                maxDataPoints: 43200
+                metricEditorMode: 0
+                metricName: ApproximateNumberOfMessagesVisible
+                metricQueryType: 0
+                namespace: AWS/SQS
+                period: "60"
+                queryLanguage: CWLI
+                queryMode: Metrics
+                refId: B
+                region: ap-northeast-2
+                sqlExpression: ""
+                statistic: Maximum
+            - refId: reducer
+              queryType: expression
+              datasourceUid: __expr__
+              model:
+                conditions:
+                    - evaluator:
+                        params:
+                            - 0
+                            - 0
+                        type: gt
+                      operator:
+                        type: and
+                      query:
+                        params: []
+                      reducer:
+                        params: []
+                        type: avg
+                      type: query
+                datasource:
+                    name: Expression
+                    type: __expr__
+                    uid: __expr__
+                expression: A
+                intervalMs: 1000
+                maxDataPoints: 43200
+                reducer: last
+                refId: reducer
+                type: reduce
+            - refId: D
+              datasourceUid: __expr__
+              model:
+                conditions:
+                    - evaluator:
+                        params:
+                            - 0
+                            - 0
+                        type: gt
+                      operator:
+                        type: and
+                      query:
+                        params: []
+                      reducer:
+                        params: []
+                        type: avg
+                      type: query
+                datasource:
+                    name: Expression
+                    type: __expr__
+                    uid: __expr__
+                expression: B
+                intervalMs: 1000
+                maxDataPoints: 43200
+                reducer: last
+                refId: D
+                type: reduce
+            - refId: E
+              datasourceUid: __expr__
+              model:
+                conditions:
+                    - evaluator:
+                        params:
+                            - 0
+                            - 0
+                        type: gt
+                      operator:
+                        type: and
+                      query:
+                        params: []
+                      reducer:
+                        params: []
+                        type: avg
+                      type: query
+                datasource:
+                    name: Expression
+                    type: __expr__
+                    uid: __expr__
+                expression: ($reducer > 180) && ($D > 0)
+                intervalMs: 1000
+                maxDataPoints: 43200
+                refId: E
+                type: math
+          noDataState: NoData
+          execErrState: Error
+          for: 3m
+          annotations:
+            description: index-result에 대기 메시지가 있고 최장 대기시간이 180초를 초과한 상태가 3분 지속되었습니다. 결과 소비 서비스 상태·처리 오류 로그를 확인하세요.
+            summary: 파싱 결과 큐 · 결과 반영 지연
+          labels:
+            alert_category: sqs-backlog
+            environment: dev
+            notification: weave-discord
+            queue_name: weave-dev-index-result
+            severity: warning
+          isPaused: false
+          notification_settings:
+            receiver: weave-external-alertmanager
+        - uid: eg6qa5h8z1dz4b
+          title: WeaveSQSBacklogAge-analysis-result
+          condition: E
+          data:
+            - refId: A
+              relativeTimeRange:
+                from: 600
+                to: 0
+              datasourceUid: eg4r6nrmoh14wa
+              model:
+                datasource:
+                    type: cloudwatch
+                    uid: eg4r6nrmoh14wa
+                dimensions:
+                    QueueName: weave-dev-analysis-result
+                expression: ""
+                id: ""
+                instant: true
+                intervalMs: 1000
+                label: weave-dev-analysis-result
+                logGroups: []
+                matchExact: true
+                maxDataPoints: 43200
+                metricEditorMode: 0
+                metricName: ApproximateAgeOfOldestMessage
+                metricQueryType: 0
+                namespace: AWS/SQS
+                period: "60"
+                queryLanguage: CWLI
+                queryMode: Metrics
+                refId: A
+                region: ap-northeast-2
+                sqlExpression: ""
+                statistic: Maximum
+            - refId: B
+              relativeTimeRange:
+                from: 600
+                to: 0
+              datasourceUid: eg4r6nrmoh14wa
+              model:
+                datasource:
+                    type: cloudwatch
+                    uid: eg4r6nrmoh14wa
+                dimensions:
+                    QueueName: weave-dev-analysis-result
+                expression: ""
+                id: ""
+                instant: true
+                intervalMs: 1000
+                label: weave-dev-analysis-result
+                logGroups: []
+                matchExact: true
+                maxDataPoints: 43200
+                metricEditorMode: 0
+                metricName: ApproximateNumberOfMessagesVisible
+                metricQueryType: 0
+                namespace: AWS/SQS
+                period: "60"
+                queryLanguage: CWLI
+                queryMode: Metrics
+                refId: B
+                region: ap-northeast-2
+                sqlExpression: ""
+                statistic: Maximum
+            - refId: reducer
+              queryType: expression
+              datasourceUid: __expr__
+              model:
+                conditions:
+                    - evaluator:
+                        params:
+                            - 0
+                            - 0
+                        type: gt
+                      operator:
+                        type: and
+                      query:
+                        params: []
+                      reducer:
+                        params: []
+                        type: avg
+                      type: query
+                datasource:
+                    name: Expression
+                    type: __expr__
+                    uid: __expr__
+                expression: A
+                intervalMs: 1000
+                maxDataPoints: 43200
+                reducer: last
+                refId: reducer
+                type: reduce
+            - refId: D
+              datasourceUid: __expr__
+              model:
+                conditions:
+                    - evaluator:
+                        params:
+                            - 0
+                            - 0
+                        type: gt
+                      operator:
+                        type: and
+                      query:
+                        params: []
+                      reducer:
+                        params: []
+                        type: avg
+                      type: query
+                datasource:
+                    name: Expression
+                    type: __expr__
+                    uid: __expr__
+                expression: B
+                intervalMs: 1000
+                maxDataPoints: 43200
+                reducer: last
+                refId: D
+                type: reduce
+            - refId: E
+              datasourceUid: __expr__
+              model:
+                conditions:
+                    - evaluator:
+                        params:
+                            - 0
+                            - 0
+                        type: gt
+                      operator:
+                        type: and
+                      query:
+                        params: []
+                      reducer:
+                        params: []
+                        type: avg
+                      type: query
+                datasource:
+                    name: Expression
+                    type: __expr__
+                    uid: __expr__
+                expression: ($reducer > 180) && ($D > 0)
+                intervalMs: 1000
+                maxDataPoints: 43200
+                refId: E
+                type: math
+          noDataState: NoData
+          execErrState: Error
+          for: 3m
+          annotations:
+            description: analysis-result에 대기 메시지가 있고 최장 대기시간이 180초를 초과한 상태가 3분 지속되었습니다. 결과 소비 서비스 상태·처리 오류 로그를 확인하세요.
+            summary: 분석 결과 큐 · 결과 반영 지연
+          labels:
+            alert_category: sqs-backlog
+            environment: dev
+            notification: weave-discord
+            queue_name: weave-dev-analysis-result
+            severity: warning
+          isPaused: false
+          notification_settings:
+            receiver: weave-external-alertmanager
+        - uid: eg6qaqdp4x534f
+          title: WeaveSQSDLQMessages-index-request
+          condition: C
+          data:
+            - refId: A
+              relativeTimeRange:
+                from: 600
+                to: 0
+              datasourceUid: eg4r6nrmoh14wa
+              model:
+                datasource:
+                    type: cloudwatch
+                    uid: eg4r6nrmoh14wa
+                dimensions:
+                    QueueName: weave-dev-index-request-dlq
+                expression: ""
+                id: ""
+                instant: true
+                intervalMs: 1000
+                label: ""
+                logGroups: []
+                matchExact: true
+                maxDataPoints: 43200
+                metricEditorMode: 0
+                metricName: ApproximateNumberOfMessagesVisible
+                metricQueryType: 0
+                namespace: AWS/SQS
+                period: "60"
+                queryLanguage: CWLI
+                queryMode: Metrics
+                refId: A
+                region: ap-northeast-2
+                sqlExpression: ""
+                statistic: Maximum
+            - refId: reducer
+              queryType: expression
+              datasourceUid: __expr__
+              model:
+                conditions:
+                    - evaluator:
+                        params:
+                            - 0
+                            - 0
+                        type: gt
+                      operator:
+                        type: and
+                      query:
+                        params: []
+                      reducer:
+                        params: []
+                        type: avg
+                      type: query
+                datasource:
+                    name: Expression
+                    type: __expr__
+                    uid: __expr__
+                expression: A
+                intervalMs: 1000
+                maxDataPoints: 43200
+                reducer: last
+                refId: reducer
+                type: reduce
+            - refId: C
+              queryType: expression
+              datasourceUid: __expr__
+              model:
+                conditions:
+                    - evaluator:
+                        params:
+                            - 0
+                        type: gt
+                      operator:
+                        type: and
+                      query:
+                        params:
+                            - C
+                      reducer:
+                        params: []
+                        type: last
+                      type: query
+                datasource:
+                    type: __expr__
+                    uid: __expr__
+                expression: reducer
+                intervalMs: 1000
+                maxDataPoints: 43200
+                refId: C
+                type: threshold
+          noDataState: NoData
+          execErrState: Error
+          for: 1m
+          annotations:
+            description: weave-dev-index-request-dlq에 대기 메시지가 1개 이상인 상태가 1분 지속되었습니다. 처리 오류와 재시도 실패 원인을 확인하세요. 재처리는 원인 확인 후 진행하세요.
+            summary: 파싱 요청 DLQ · 실패 메시지 적재
+          labels:
+            alert_category: sqs-dlq
+            environment: dev
+            notification: weave-discord
+            queue_name: weave-dev-index-request-dlq
+            severity: warning
+          isPaused: false
+          notification_settings:
+            receiver: weave-external-alertmanager
+        - uid: ag6qc8kagypz4f
+          title: WeaveSQSDLQMessages-analysis-request
+          condition: C
+          data:
+            - refId: A
+              relativeTimeRange:
+                from: 600
+                to: 0
+              datasourceUid: eg4r6nrmoh14wa
+              model:
+                datasource:
+                    type: cloudwatch
+                    uid: eg4r6nrmoh14wa
+                dimensions:
+                    QueueName: weave-dev-analysis-request-dlq
+                expression: ""
+                id: ""
+                instant: true
+                intervalMs: 1000
+                label: ""
+                logGroups: []
+                matchExact: true
+                maxDataPoints: 43200
+                metricEditorMode: 0
+                metricName: ApproximateNumberOfMessagesVisible
+                metricQueryType: 0
+                namespace: AWS/SQS
+                period: "60"
+                queryLanguage: CWLI
+                queryMode: Metrics
+                refId: A
+                region: ap-northeast-2
+                sqlExpression: ""
+                statistic: Maximum
+            - refId: reducer
+              queryType: expression
+              datasourceUid: __expr__
+              model:
+                conditions:
+                    - evaluator:
+                        params:
+                            - 0
+                            - 0
+                        type: gt
+                      operator:
+                        type: and
+                      query:
+                        params: []
+                      reducer:
+                        params: []
+                        type: avg
+                      type: query
+                datasource:
+                    name: Expression
+                    type: __expr__
+                    uid: __expr__
+                expression: A
+                intervalMs: 1000
+                maxDataPoints: 43200
+                reducer: last
+                refId: reducer
+                type: reduce
+            - refId: C
+              queryType: expression
+              datasourceUid: __expr__
+              model:
+                conditions:
+                    - evaluator:
+                        params:
+                            - 0
+                        type: gt
+                      operator:
+                        type: and
+                      query:
+                        params:
+                            - C
+                      reducer:
+                        params: []
+                        type: last
+                      type: query
+                datasource:
+                    type: __expr__
+                    uid: __expr__
+                expression: reducer
+                intervalMs: 1000
+                maxDataPoints: 43200
+                refId: C
+                type: threshold
+          noDataState: NoData
+          execErrState: Error
+          for: 1m
+          annotations:
+            description: weave-dev-analysis-request-dlq에 대기 메시지가 1개 이상인 상태가 1분 지속되었습니다. 처리 오류와 재시도 실패 원인을 확인하세요. 재처리는 원인 확인 후 진행하세요.
+            summary: 분석 요청 DLQ · 실패 메시지 적재
+          labels:
+            alert_category: sqs-dlq
+            environment: dev
+            notification: weave-discord
+            queue_name: weave-dev-analysis-request-dlq
+            severity: warning
+          isPaused: false
+          notification_settings:
+            receiver: weave-external-alertmanager
+        - uid: bg6qcdnaxnawwc
+          title: WeaveSQSDLQMessages-index-result
+          condition: C
+          data:
+            - refId: A
+              relativeTimeRange:
+                from: 600
+                to: 0
+              datasourceUid: eg4r6nrmoh14wa
+              model:
+                datasource:
+                    type: cloudwatch
+                    uid: eg4r6nrmoh14wa
+                dimensions:
+                    QueueName: weave-dev-index-result-dlq
+                expression: ""
+                id: ""
+                instant: true
+                intervalMs: 1000
+                label: ""
+                logGroups: []
+                matchExact: true
+                maxDataPoints: 43200
+                metricEditorMode: 0
+                metricName: ApproximateNumberOfMessagesVisible
+                metricQueryType: 0
+                namespace: AWS/SQS
+                period: "60"
+                queryLanguage: CWLI
+                queryMode: Metrics
+                refId: A
+                region: ap-northeast-2
+                sqlExpression: ""
+                statistic: Maximum
+            - refId: reducer
+              queryType: expression
+              datasourceUid: __expr__
+              model:
+                conditions:
+                    - evaluator:
+                        params:
+                            - 0
+                            - 0
+                        type: gt
+                      operator:
+                        type: and
+                      query:
+                        params: []
+                      reducer:
+                        params: []
+                        type: avg
+                      type: query
+                datasource:
+                    name: Expression
+                    type: __expr__
+                    uid: __expr__
+                expression: A
+                intervalMs: 1000
+                maxDataPoints: 43200
+                reducer: last
+                refId: reducer
+                type: reduce
+            - refId: C
+              queryType: expression
+              datasourceUid: __expr__
+              model:
+                conditions:
+                    - evaluator:
+                        params:
+                            - 0
+                        type: gt
+                      operator:
+                        type: and
+                      query:
+                        params:
+                            - C
+                      reducer:
+                        params: []
+                        type: last
+                      type: query
+                datasource:
+                    type: __expr__
+                    uid: __expr__
+                expression: reducer
+                intervalMs: 1000
+                maxDataPoints: 43200
+                refId: C
+                type: threshold
+          noDataState: NoData
+          execErrState: Error
+          for: 1m
+          annotations:
+            description: weave-dev-index-result-dlq에 대기 메시지가 1개 이상인 상태가 1분 지속되었습니다. 처리 오류와 재시도 실패 원인을 확인하세요. 재처리는 원인 확인 후 진행하세요.
+            summary: 파싱 결과 DLQ · 실패 메시지 적재
+          labels:
+            alert_category: sqs-dlq
+            environment: dev
+            notification: weave-discord
+            queue_name: weave-dev-index-result-dlq
+            severity: warning
+          isPaused: false
+          notification_settings:
+            receiver: weave-external-alertmanager
+        - uid: cg6qd9sbjzqioc
+          title: WeaveSQSDLQMessages-analysis-result
+          condition: C
+          data:
+            - refId: A
+              relativeTimeRange:
+                from: 600
+                to: 0
+              datasourceUid: eg4r6nrmoh14wa
+              model:
+                datasource:
+                    type: cloudwatch
+                    uid: eg4r6nrmoh14wa
+                dimensions:
+                    QueueName: weave-dev-analysis-result-dlq
+                expression: ""
+                id: ""
+                instant: true
+                intervalMs: 1000
+                label: ""
+                logGroups: []
+                matchExact: true
+                maxDataPoints: 43200
+                metricEditorMode: 0
+                metricName: ApproximateNumberOfMessagesVisible
+                metricQueryType: 0
+                namespace: AWS/SQS
+                period: "60"
+                queryLanguage: CWLI
+                queryMode: Metrics
+                refId: A
+                region: ap-northeast-2
+                sqlExpression: ""
+                statistic: Maximum
+            - refId: reducer
+              queryType: expression
+              datasourceUid: __expr__
+              model:
+                conditions:
+                    - evaluator:
+                        params:
+                            - 0
+                            - 0
+                        type: gt
+                      operator:
+                        type: and
+                      query:
+                        params: []
+                      reducer:
+                        params: []
+                        type: avg
+                      type: query
+                datasource:
+                    name: Expression
+                    type: __expr__
+                    uid: __expr__
+                expression: A
+                intervalMs: 1000
+                maxDataPoints: 43200
+                reducer: last
+                refId: reducer
+                type: reduce
+            - refId: C
+              queryType: expression
+              datasourceUid: __expr__
+              model:
+                conditions:
+                    - evaluator:
+                        params:
+                            - 0
+                        type: gt
+                      operator:
+                        type: and
+                      query:
+                        params:
+                            - C
+                      reducer:
+                        params: []
+                        type: last
+                      type: query
+                datasource:
+                    type: __expr__
+                    uid: __expr__
+                expression: reducer
+                intervalMs: 1000
+                maxDataPoints: 43200
+                refId: C
+                type: threshold
+          noDataState: NoData
+          execErrState: Error
+          for: 1m
+          annotations:
+            description: weave-dev-analysis-result-dlq에 대기 메시지가 1개 이상인 상태가 1분 지속되었습니다. 처리 오류와 재시도 실패 원인을 확인하세요. 재처리는 원인 확인 후 진행하세요.
+            summary: 분석 결과 DLQ · 실패 메시지 적재
+          labels:
+            alert_category: sqs-dlq
+            environment: dev
+            notification: weave-discord
+            queue_name: weave-dev-analysis-result-dlq
+            severity: warning
+          isPaused: false
+          notification_settings:
+            receiver: weave-external-alertmanager
