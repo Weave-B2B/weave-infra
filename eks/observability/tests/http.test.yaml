@@ -1,0 +1,252 @@
+{
+  "rule_files": [
+    "http.generated.yaml"
+  ],
+  "evaluation_interval": "1m",
+  "tests": [
+    {
+      "name": "healthy",
+      "interval": "1m",
+      "input_series": [
+        {
+          "series": "http_server_requests_seconds_count{namespace=\"weave-dev-msa\",environment=\"dev\",application=\"project-service\",uri=\"/api/v1/projects\",status=\"200\"}",
+          "values": "0+10x20"
+        },
+        {
+          "series": "http_server_requests_seconds_sum{namespace=\"weave-dev-msa\",environment=\"dev\",application=\"project-service\",uri=\"/api/v1/projects\",status=\"200\"}",
+          "values": "0+1.0x20"
+        }
+      ],
+      "alert_rule_test": [
+        {
+          "eval_time": "4m",
+          "alertname": "WeaveMSAHTTP5xxHigh",
+          "exp_alerts": []
+        },
+        {
+          "eval_time": "12m",
+          "alertname": "WeaveMSAHTTP5xxHigh",
+          "exp_alerts": []
+        },
+        {
+          "eval_time": "4m",
+          "alertname": "WeaveMSAHTTPMeanLatencyHigh",
+          "exp_alerts": []
+        },
+        {
+          "eval_time": "12m",
+          "alertname": "WeaveMSAHTTPMeanLatencyHigh",
+          "exp_alerts": []
+        }
+      ]
+    },
+    {
+      "name": "single error",
+      "interval": "1m",
+      "input_series": [
+        {
+          "series": "http_server_requests_seconds_count{namespace=\"weave-dev-msa\",environment=\"dev\",application=\"project-service\",uri=\"/api/v1/projects\",status=\"500\"}",
+          "values": "0+0.2x20"
+        },
+        {
+          "series": "http_server_requests_seconds_sum{namespace=\"weave-dev-msa\",environment=\"dev\",application=\"project-service\",uri=\"/api/v1/projects\",status=\"500\"}",
+          "values": "0+0.020000000000000004x20"
+        }
+      ],
+      "alert_rule_test": [
+        {
+          "eval_time": "4m",
+          "alertname": "WeaveMSAHTTP5xxHigh",
+          "exp_alerts": []
+        },
+        {
+          "eval_time": "12m",
+          "alertname": "WeaveMSAHTTP5xxHigh",
+          "exp_alerts": []
+        },
+        {
+          "eval_time": "4m",
+          "alertname": "WeaveMSAHTTPMeanLatencyHigh",
+          "exp_alerts": []
+        },
+        {
+          "eval_time": "12m",
+          "alertname": "WeaveMSAHTTPMeanLatencyHigh",
+          "exp_alerts": []
+        }
+      ]
+    },
+    {
+      "name": "low traffic errors",
+      "interval": "1m",
+      "input_series": [
+        {
+          "series": "http_server_requests_seconds_count{namespace=\"weave-dev-msa\",environment=\"dev\",application=\"project-service\",uri=\"/api/v1/projects\",status=\"500\"}",
+          "values": "0+2x20"
+        },
+        {
+          "series": "http_server_requests_seconds_sum{namespace=\"weave-dev-msa\",environment=\"dev\",application=\"project-service\",uri=\"/api/v1/projects\",status=\"500\"}",
+          "values": "0+0.2x20"
+        }
+      ],
+      "alert_rule_test": [
+        {
+          "eval_time": "4m",
+          "alertname": "WeaveMSAHTTP5xxHigh",
+          "exp_alerts": []
+        },
+        {
+          "eval_time": "12m",
+          "alertname": "WeaveMSAHTTP5xxHigh",
+          "exp_alerts": [
+            {
+              "exp_labels": {
+                "severity": "warning",
+                "environment": "dev",
+                "notification": "weave-discord",
+                "namespace": "weave-dev-msa",
+                "application": "project-service"
+              },
+              "exp_annotations": {
+                "summary": "MSA 서버 오류 증가: project-service",
+                "description": "최근 5분 5xx 증가량이 5건 이상인 상태가 5분 지속되었습니다. 저트래픽도 건수 기준으로 감시합니다. 요청량·오류 로그·Trace를 확인하세요."
+              }
+            }
+          ]
+        },
+        {
+          "eval_time": "4m",
+          "alertname": "WeaveMSAHTTPMeanLatencyHigh",
+          "exp_alerts": []
+        },
+        {
+          "eval_time": "12m",
+          "alertname": "WeaveMSAHTTPMeanLatencyHigh",
+          "exp_alerts": []
+        }
+      ]
+    },
+    {
+      "name": "slow traffic",
+      "interval": "1m",
+      "input_series": [
+        {
+          "series": "http_server_requests_seconds_count{namespace=\"weave-dev-msa\",environment=\"dev\",application=\"project-service\",uri=\"/api/v1/projects\",status=\"200\"}",
+          "values": "0+10x20"
+        },
+        {
+          "series": "http_server_requests_seconds_sum{namespace=\"weave-dev-msa\",environment=\"dev\",application=\"project-service\",uri=\"/api/v1/projects\",status=\"200\"}",
+          "values": "0+10x20"
+        }
+      ],
+      "alert_rule_test": [
+        {
+          "eval_time": "4m",
+          "alertname": "WeaveMSAHTTP5xxHigh",
+          "exp_alerts": []
+        },
+        {
+          "eval_time": "12m",
+          "alertname": "WeaveMSAHTTP5xxHigh",
+          "exp_alerts": []
+        },
+        {
+          "eval_time": "4m",
+          "alertname": "WeaveMSAHTTPMeanLatencyHigh",
+          "exp_alerts": []
+        },
+        {
+          "eval_time": "12m",
+          "alertname": "WeaveMSAHTTPMeanLatencyHigh",
+          "exp_alerts": [
+            {
+              "exp_labels": {
+                "severity": "warning",
+                "environment": "dev",
+                "notification": "weave-discord",
+                "namespace": "weave-dev-msa",
+                "application": "project-service"
+              },
+              "exp_annotations": {
+                "summary": "MSA 평균 응답 지연: project-service",
+                "description": "최근 5분 요청 증가량이 20건 이상이고 평균 응답시간이 700ms를 초과한 상태가 5분 지속되었습니다. 느린 API·내부 호출·DB 연결 풀을 확인하세요."
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "too few slow requests",
+      "interval": "1m",
+      "input_series": [
+        {
+          "series": "http_server_requests_seconds_count{namespace=\"weave-dev-msa\",environment=\"dev\",application=\"project-service\",uri=\"/api/v1/projects\",status=\"200\"}",
+          "values": "0+1x20"
+        },
+        {
+          "series": "http_server_requests_seconds_sum{namespace=\"weave-dev-msa\",environment=\"dev\",application=\"project-service\",uri=\"/api/v1/projects\",status=\"200\"}",
+          "values": "0+2x20"
+        }
+      ],
+      "alert_rule_test": [
+        {
+          "eval_time": "4m",
+          "alertname": "WeaveMSAHTTP5xxHigh",
+          "exp_alerts": []
+        },
+        {
+          "eval_time": "12m",
+          "alertname": "WeaveMSAHTTP5xxHigh",
+          "exp_alerts": []
+        },
+        {
+          "eval_time": "4m",
+          "alertname": "WeaveMSAHTTPMeanLatencyHigh",
+          "exp_alerts": []
+        },
+        {
+          "eval_time": "12m",
+          "alertname": "WeaveMSAHTTPMeanLatencyHigh",
+          "exp_alerts": []
+        }
+      ]
+    },
+    {
+      "name": "health excluded",
+      "interval": "1m",
+      "input_series": [
+        {
+          "series": "http_server_requests_seconds_count{namespace=\"weave-dev-msa\",environment=\"dev\",application=\"project-service\",uri=\"/readyz\",status=\"500\"}",
+          "values": "0+10x20"
+        },
+        {
+          "series": "http_server_requests_seconds_sum{namespace=\"weave-dev-msa\",environment=\"dev\",application=\"project-service\",uri=\"/readyz\",status=\"500\"}",
+          "values": "0+20x20"
+        }
+      ],
+      "alert_rule_test": [
+        {
+          "eval_time": "4m",
+          "alertname": "WeaveMSAHTTP5xxHigh",
+          "exp_alerts": []
+        },
+        {
+          "eval_time": "12m",
+          "alertname": "WeaveMSAHTTP5xxHigh",
+          "exp_alerts": []
+        },
+        {
+          "eval_time": "4m",
+          "alertname": "WeaveMSAHTTPMeanLatencyHigh",
+          "exp_alerts": []
+        },
+        {
+          "eval_time": "12m",
+          "alertname": "WeaveMSAHTTPMeanLatencyHigh",
+          "exp_alerts": []
+        }
+      ]
+    }
+  ]
+}
