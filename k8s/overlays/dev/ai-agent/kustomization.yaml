@@ -18,7 +18,7 @@ resources:
 images:
   - name: weave-ai-agent
     newName: 054554729280.dkr.ecr.ap-northeast-2.amazonaws.com/weave-ai-agent
-    newTag: dev-c91b815
+    newTag: dev-809d872
 
 # 비밀이 아닌 설정값. 내용이 바뀌면 ConfigMap 이름 뒤 해시가 바뀌어 Pod가 자동으로 다시 뜬다
 configMapGenerator:
