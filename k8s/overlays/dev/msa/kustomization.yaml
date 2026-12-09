@@ -29,7 +29,7 @@ images:
     newTag: dev-3100cbd
   - name: project-service
     newName: 054554729280.dkr.ecr.ap-northeast-2.amazonaws.com/weave-project-service
-    newTag: dev-d212877
+    newTag: dev-e0cebef
   - name: billing-service
     newName: 054554729280.dkr.ecr.ap-northeast-2.amazonaws.com/weave-billing-service
     newTag: dev-3100cbd
