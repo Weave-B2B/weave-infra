@@ -1,0 +1,6 @@
+.env
+loadtest-ids.json
+*.local.json
+*.summary.json
+*.summary.txt
+results/

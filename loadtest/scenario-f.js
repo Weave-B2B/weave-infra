@@ -1,8 +1,9 @@
-import { throughputThresholds, smoke, stages, ids } from './lib/config.js'
+import { throughputThresholds, smokeConfig, stages, ids } from './lib/config.js'
 import { request, login, id } from './lib/http.js'
 import { collectTargets, requireTargets } from './lib/targets.js'
 
-const fStages = smoke() ? [{ target: 1, duration: '1m' }] : stages(__ENV.F_STAGES, [
+const smokeSettings = smokeConfig()
+const fStages = smokeSettings.enabled ? smokeSettings.stages : stages(__ENV.F_STAGES, [
   { target: 5, duration: '3m' }, { target: 10, duration: '30s' },
   { target: 10, duration: '3m' }, { target: 15, duration: '30s' },
   { target: 15, duration: '3m' }, { target: 20, duration: '30s' },
@@ -18,10 +19,10 @@ export const options = {
   scenarios: {
     throughput: {
       executor: 'ramping-arrival-rate',
-      startRate: smoke() ? 1 : 5,
+      startRate: smokeSettings.enabled ? 1 : 5,
       timeUnit: '1s',
-      preAllocatedVUs: 10,
-      maxVUs: 300,
+      preAllocatedVUs: smokeSettings.enabled ? smokeSettings.preAllocatedVUs : 10,
+      maxVUs: smokeSettings.enabled ? smokeSettings.maxVUs : 300,
       stages: fStages,
     },
   },

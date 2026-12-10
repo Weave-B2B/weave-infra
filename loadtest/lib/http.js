@@ -22,7 +22,7 @@ function scenarioTags(extra = {}) {
 export function login() {
   const r = http.post(`${BASE_URL}/api/v1/auth/login`, JSON.stringify({ email: EMAIL, password: PASSWORD }), { headers: { 'Content-Type': 'application/json' } })
   serverErrors.add(r.status >= 500, scenarioTags())
-  check(r, { 'POST /auth/login': x => x.status === 200 })
+  check(r, { 'POST /api/v1/auth/login': x => x.status === 200 })
   const companies = r.json('companies')
   const selected = Array.isArray(companies) && (__ENV.LOADTEST_COMPANY_ID ? companies.find(company => String(company.companyId) === String(__ENV.LOADTEST_COMPANY_ID)) : companies[0])
   if (r.status !== 200 || !selected?.companyId || !r.json('accessToken')) throw new Error(`로그인 또는 회사 선택 실패 (${r.status})`)

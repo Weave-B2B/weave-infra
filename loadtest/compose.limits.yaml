@@ -1,0 +1,15 @@
+# 사용법: docker compose --env-file .env.msa -f compose.local-msa.yaml -f loadtest/compose.limits.yaml up -d
+# 로컬 응답 시간은 의미가 없고, 메모리가 상한에 닿는지(OOM)만 본다.
+services:
+  identity-service:
+    mem_limit: 768m
+  billing-service:
+    mem_limit: 768m
+  project-service:
+    mem_limit: 1g
+  change-service:
+    mem_limit: 1g
+  ai-agent:
+    mem_limit: 1g
+  ai-worker:
+    mem_limit: 3g

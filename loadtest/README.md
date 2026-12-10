@@ -10,11 +10,19 @@
 - `lib/status.js`: 오케스트레이션 상태 판정과 완료 대기
 - `setup/prepare.js`: AI 판정 프로젝트와 색인 프로젝트를 만들고 파일을 준비
 - `scenario-a.js`: 설계의 A 일반 흐름
+- `scenario-e.js`: 설계의 E 스파이크
 - `scenario-f.js`: 설계의 F 처리량 한계
+- `scenario-g.js`: 설계의 G 지속 부하
 
 ## 환경 변수
 
-`BASE_URL`, `LOADTEST_EMAIL`, `LOADTEST_PASSWORD`, `LOADTEST_COMPANY_ID`, `MONO_DIR`, `LOADTEST_IDS`, `TARGET_STATUSES`를 실행할 때 `-e`로 준다. `TARGET_STATUSES` 기본값은 `waiting_final_review,completed`이며, 대상으로 수집할 변경 요청 상태를 쉼표로 지정한다. `LOADTEST_COMPANY_ID`를 지정하면 로그인 응답의 해당 회사를 사용하고, 생략하면 첫 번째 회사를 사용한다. 회사가 없거나 지정한 회사가 로그인 응답에 없으면 로그인 단계에서 중단한다. 비밀번호·토큰·문서는 저장소에 넣지 않는다. 준비 스크립트는 `MONO_DIR` 안의 문서를 init 단계에서 읽고 크기·SHA-256을 계산한다. `A_STAGES`와 `F_STAGES`는 `5:5m,10:5m,...` 형식으로 기본 단계를 덮어쓴다.
+`loadtest/.env.example`을 `.env`로 복사해 `BASE_URL`, `LOADTEST_EMAIL`, `LOADTEST_PASSWORD`, `LOADTEST_IDS`, `MONO_DIR`, `TARGET_STATUSES`를 채운다. k6는 `__ENV`로 셸 환경 변수를 읽으므로 다음처럼 한 번 내보내면 각 명령에 `-e`를 붙이지 않아도 된다.
+
+```bash
+set -a; source loadtest/.env; set +a
+```
+
+`LOADTEST_COMPANY_ID`를 지정하면 로그인 응답의 해당 회사를 사용하고, 생략하면 첫 번째 회사를 사용한다. 회사가 없거나 지정한 회사가 로그인 응답에 없으면 로그인 단계에서 중단한다. 비밀번호·토큰·문서는 저장소에 넣지 않는다. 준비 스크립트는 `MONO_DIR` 안의 문서를 init 단계에서 읽고 크기·SHA-256을 계산한다. `A_STAGES`, `E_STAGES`, `G_STAGES`는 `5:5m,10:5m,...` 형식으로 기본 단계를 덮어쓰며, G는 `G_DURATION=60m`처럼 지속 시간을 바꿀 수 있다.
 
 토큰은 1시간 유효하며, k6가 기본적으로 반복(iteration)마다 쿠키를 지우므로 A는 `noCookiesReset`을 켜서 VU의 refresh 쿠키를 유지한다. `TOKEN_REFRESH_SECONDS`로 토큰을 다시 받을 주기를 초 단위로 조정할 수 있고, 기본값은 3000초다. F는 API 하나당 단계 합계가 50분을 넘으면 중단한다.
 
@@ -98,6 +106,27 @@
        -e LOADTEST_IDS=loadtest-ids.json -e F_API="$F_API" -e TARGET_STATUSES=waiting,waiting_final_review,completed -e SMOKE=1 scenario-f.js
    done
    ```
+
+8. E와 G를 실행한다.
+
+   ```bash
+   k6 run scenario-e.js
+   G_DURATION=60m k6 run scenario-g.js
+   ```
+
+## 메모리 상한 부하
+
+응답 시간은 로컬 환경의 기준값이 아니므로 `loadtest/compose.limits.yaml`을 겹쳐 띄운 뒤 메모리와 OOM만 확인한다.
+
+```bash
+docker compose --env-file .env.msa -f compose.local-msa.yaml -f loadtest/compose.limits.yaml up -d
+A_STAGES='5:2m,10:2m,20:5m' k6 run scenario-a.js
+docker stats
+docker compose --env-file .env.msa -f compose.local-msa.yaml -f loadtest/compose.limits.yaml down
+docker compose --env-file .env.msa -f compose.local-msa.yaml up -d
+```
+
+끝나면 limits 파일 없이 다시 띄워 정상 로컬 구성으로 복귀한다.
 
 로컬 compose에서 준비 스크립트·A·F 스모크를 확인했다(2026-12-10). dev에서도 `BASE_URL`만 CloudFront 주소로 바꿔 같은 명령을 사용한다. 실행 전 Argo CD 자동 동기화를 끄고, 실행 후 다시 켠다.
 
