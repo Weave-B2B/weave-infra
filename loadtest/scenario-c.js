@@ -27,11 +27,12 @@ function sizeOf(row) {
 }
 
 function rowsFor(stage) {
-  const mapping = { 1: [['short', 3], ['mid', 3], ['long', 3]], 2: [['long', 20], ['mid', 10], ['short', 10]], 3: [['long', 10]], 4: [['long', 10]], 5: [['big', 2]] }
+  const mapping = { 1: [['short', 3], ['mid', 3], ['long', 3]], 2: [['long', 10], ['mid', 10], ['short', 10]], 3: [['long', 10]], 5: [['big', 2]] }
   return mapping[stage].flatMap(([size, count]) => manifest.filter(row => sizeOf(row) === size).slice(0, count))
 }
 
 const cStage = Number(__ENV.C_STAGE || 1)
+if (cStage === 4) throw new Error('4단계는 12월 11일에 뺐다(색인이 1개씩이라 3단계와 같은 결과)')
 const requestedFiles = (__ENV.C_FILES || '').split(',').map(file => file.trim()).filter(Boolean)
 const stageRows = rowsFor(cStage).filter(row => !requestedFiles.length || requestedFiles.some(file => row.file === file || row.file.startsWith(file)))
 if (requestedFiles.length && !stageRows.length) {
@@ -99,12 +100,12 @@ function uploadRow(row, projectId, token) {
 
 export const options = {
   thresholds: { ...indexThresholds, ...thresholds },
-  scenarios: { index: { executor: 'shared-iterations', vus: smoke() ? 1 : Number(__ENV.C_VUS || ({ 1: 1, 2: 2, 3: 3, 4: 5, 5: 2 }[cStage] || 1)), iterations: smoke() ? 1 : stageRows.length, maxDuration: __ENV.C_MAX_DURATION || ({ 1: '30m', 2: '120m', 3: '60m', 4: '60m', 5: '30m' }[cStage] || '30m') },
+  scenarios: { index: { executor: 'shared-iterations', vus: smoke() ? 1 : Number(__ENV.C_VUS || ({ 1: 1, 2: 2, 3: 3, 5: 2 }[cStage] || 1)), iterations: smoke() ? 1 : stageRows.length, maxDuration: __ENV.C_MAX_DURATION || ({ 1: '30m', 2: '90m', 3: '60m', 5: '30m' }[cStage] || '30m') },
   },
 }
 
 export function setup() {
-  const projectIndex = { 1: 0, 2: 1, 3: 2, 4: 3, 5: 3 }[cStage]
+  const projectIndex = { 1: 0, 2: 1, 3: 2, 5: 3 }[cStage]
   return { projectId: ids.indexProjectIds[projectIndex] }
 }
 

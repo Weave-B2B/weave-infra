@@ -180,8 +180,10 @@ k6 run -e B_CONCURRENCY=2 -e B_COUNT=25 scenario-b.js
 PDF_DIR=/Users/mac/Downloads/weave-loadtest-pdfs C_STAGE=1 k6 run scenario-c.js
 PDF_DIR=/Users/mac/Downloads/weave-loadtest-pdfs C_STAGE=2 k6 run scenario-c.js
 PDF_DIR=/Users/mac/Downloads/weave-loadtest-pdfs C_STAGE=3 k6 run scenario-c.js
-PDF_DIR=/Users/mac/Downloads/weave-loadtest-pdfs C_STAGE=4 k6 run scenario-c.js
 PDF_DIR=/Users/mac/Downloads/weave-loadtest-pdfs C_STAGE=5 k6 run scenario-c.js
+
+# C 2단계 도중 다른 터미널에서 B 판정 2건을 하나씩 실행해 색인 중 판정 시간을 잰다.
+B_CONCURRENCY=1 B_COUNT=2 k6 run scenario-b.js
 
 # C: 끊기거나 실패한 파일만 재실행(이미 같은 프로젝트에 올라간 파일은 빼고 넣는다)
 PDF_DIR=/Users/mac/Downloads/weave-loadtest-pdfs C_STAGE=2 C_FILES='v01-CTR-B.pdf,v02-SOW-B.pdf' k6 run scenario-c.js
@@ -197,4 +199,13 @@ D_STAGE=3 D_VUS=2 D_COUNT=2 k6 run scenario-d.js
 H_COUNT=20 k6 run scenario-h.js
 ```
 
-C의 기본 maxDuration은 1단계 30분, 2단계 120분, 3단계 60분, 4단계 60분, 5단계 30분이며 `C_MAX_DURATION`으로 덮어쓸 수 있다. 색인은 worker 안에서 PDF 해석에 전역 잠금이 있어 하나씩 처리되므로 2단계는 로컬 기준 70분 이상 걸릴 수 있다. 예상 시간은 B 40~60분(1단계 15분, 나머지 45분), C 65~85분, D 25~30분, H 25분이다. 단계별로 실제 대기 시간과 큐 상태에 따라 달라진다. C의 큰 파일은 4단계 프로젝트를 재사용한다. `MONO_DIR=/Users/mac/Downloads/01_모노마켓 2`는 준비 데이터가 필요한 기존 시나리오에서만 사용한다.
+C 단계의 구성과 프로젝트 매핑은 다음과 같다. 색인은 worker 안에서 1개씩 처리되므로 2단계의 동시 2개와 3단계의 동시 3개는 실제로 큐에 줄을 서는 형태다.
+
+| 단계 | 동시 VU | 프로젝트 | 올리는 문서 | 최대 시간 | 예상 시간 |
+| --- | ---: | ---: | --- | ---: | ---: |
+| 1 | 1 | `indexProjectIds[0]` | 짧은·중간·긴 각 3개 | 30분 | - |
+| 2 | 2 | `indexProjectIds[1]` | 긴 10개 → 중간 10개 → 짧은 10개 | 90분 | 약 30~40분 |
+| 3 | 3 | `indexProjectIds[2]` | 긴 10개 | 60분 | 약 17분 |
+| 5 | 2 | `indexProjectIds[3]` | 큰 파일 2개 | 30분 | - |
+
+4단계는 12월 11일에 제거했다. `C_STAGE=4`는 오류로 중단된다. 전체 예상 시간은 B 40~60분, C 약 60분, D 25~30분, H 25분이며 단계별 실제 대기 시간과 큐 상태에 따라 달라진다. `C_MAX_DURATION`으로 단계별 최대 시간을 덮어쓸 수 있다. `MONO_DIR=/Users/mac/Downloads/01_모노마켓 2`는 준비 데이터가 필요한 기존 시나리오에서만 사용한다.
