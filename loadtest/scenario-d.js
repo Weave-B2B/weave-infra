@@ -1,5 +1,5 @@
 import exec from 'k6/execution'
-import { thresholds, reviewThresholds, smoke, ids, reviewSeconds, reviewFailures } from './lib/config.js'
+import { reviewThresholds, smoke, ids, reviewSeconds, reviewFailures } from './lib/config.js'
 import { request, tokenFor, id, wait } from './lib/http.js'
 
 const sessions = {}
@@ -39,7 +39,7 @@ function collectVersions(rows, names) {
 function runReview(data, token, versions) {
   const started = Date.now()
   const log = (reviewId, status) => console.log(`D ${String(reviewId || '--------').slice(0, 8)} ${Math.round((Date.now() - started) / 1000)}s ${status} docs=${versions.length}`)
-  const created = request('POST', `/api/v1/projects/${id(data.projectId)}/document-reviews`, token, { documentVersionIds: versions, asOf: null, force: true })
+  const created = request('POST', `/api/v1/projects/${id(data.projectId)}/document-reviews`, token, { documentVersionIds: versions, asOf: null, force: true }, { tags: { kind: 'user' } })
   if (created.status < 200 || created.status >= 300) {
     reviewFailures.add(1)
     log('', `CREATE_FAILED_${created.status}`)
@@ -64,7 +64,7 @@ function runReview(data, token, versions) {
 }
 
 export const options = {
-  thresholds: { ...reviewThresholds, ...thresholds },
+  thresholds: reviewThresholds,
   scenarios: { review: { executor: 'shared-iterations', vus: smoke() ? 1 : Number(__ENV.D_VUS || (stage === 3 ? 2 : 1)), iterations: smoke() ? 1 : stageIterations[stage], maxDuration: '30m' },
   },
 }

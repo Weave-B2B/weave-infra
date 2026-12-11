@@ -1,9 +1,14 @@
-import { throughputThresholds, smokeConfig, stages, ids } from './lib/config.js'
+import { smokeConfig, stages, ids } from './lib/config.js'
 import { request, login, id } from './lib/http.js'
 import { collectTargets, requireTargets } from './lib/targets.js'
+import { durationSeconds, stagePlan, stageThresholds, tagStage } from './lib/stage.js'
 
+const api = __ENV.F_API || 'projects'
 const smokeSettings = smokeConfig()
-const fStages = smokeSettings.enabled ? smokeSettings.stages : stages(__ENV.F_STAGES, [
+const startRate = smokeSettings.enabled ? 1 : 5
+
+// 조회 API: 초당 5 → 80건, 각 3분 유지
+const readStages = [
   { target: 5, duration: '3m' }, { target: 10, duration: '30s' },
   { target: 10, duration: '3m' }, { target: 15, duration: '30s' },
   { target: 15, duration: '3m' }, { target: 20, duration: '30s' },
@@ -12,27 +17,29 @@ const fStages = smokeSettings.enabled ? smokeSettings.stages : stages(__ENV.F_ST
   { target: 40, duration: '3m' }, { target: 60, duration: '30s' },
   { target: 60, duration: '3m' }, { target: 80, duration: '30s' },
   { target: 80, duration: '3m' },
-])
+]
+// 쓰기 API(view)는 DB에 쓰므로 설계대로 초당 5·10·20건만, 각 3분
+const writeStages = [
+  { target: 5, duration: '3m' }, { target: 10, duration: '30s' },
+  { target: 10, duration: '3m' }, { target: 20, duration: '30s' },
+  { target: 20, duration: '3m' },
+]
+const fStages = smokeSettings.enabled ? smokeSettings.stages : stages(__ENV.F_STAGES, api === 'view' ? writeStages : readStages)
+// 유지 구간 이름: p<순번>_<초당 건수> (예: p4_20 = 초당 20건)
+const plan = stagePlan(fStages, startRate)
 
 export const options = {
-  thresholds: throughputThresholds,
+  thresholds: stageThresholds('throughput', plan),
   scenarios: {
     throughput: {
       executor: 'ramping-arrival-rate',
-      startRate: smokeSettings.enabled ? 1 : 5,
+      startRate,
       timeUnit: '1s',
       preAllocatedVUs: smokeSettings.enabled ? smokeSettings.preAllocatedVUs : 10,
       maxVUs: smokeSettings.enabled ? smokeSettings.maxVUs : 300,
       stages: fStages,
     },
   },
-}
-
-function durationSeconds(duration) {
-  const match = /^([0-9]+(?:\.[0-9]+)?)(ms|s|m|h)$/.exec(duration)
-  if (!match) throw new Error(`F_STAGES duration 형식이 잘못되었습니다: ${duration}`)
-  const units = { ms: 0.001, s: 1, m: 60, h: 3600 }
-  return Number(match[1]) * units[match[2]]
 }
 
 // 실제 대상 목록을 모으고, 대상이 필요한 API를 검증한다.
@@ -43,7 +50,6 @@ export function setup() {
   }
   const session = login()
   const targets = collectTargets(session, ids.aiProjectId)
-  const api = __ENV.F_API || 'projects'
   requireTargets(targets, api)
   return { ...ids, ...targets, session }
 }
@@ -69,7 +75,7 @@ function projects(token) {
 }
 
 export default function (data) {
-  const api = __ENV.F_API || 'projects'
+  tagStage(plan)
   const targetIndex = Math.floor(Math.random() * data.changeRequestIds.length)
   const changeRequestId = data.changeRequestIds[targetIndex]
   if (api === 'orchestration-status') orchestrationStatus(data.session, data.aiProjectId, changeRequestId)

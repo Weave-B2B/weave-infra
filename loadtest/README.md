@@ -10,7 +10,7 @@ dev EKS에 사용자 요청을 몰아서 보내고, 응답 시간·오류율·AI
 | 파일 | 하는 일 | OpenAI 비용 | 걸리는 시간 |
 | --- | --- | :---: | ---: |
 | `setup/prepare.js` | 테스트 프로젝트·문서 준비 (처음 한 번) | 색인만 조금 | 약 10분 |
-| `scenario-a.js` | **A** 일반 사용자 흐름 (목록·상세 조회 등) | 없음 | 약 40분 |
+| `scenario-a.js` | **A** 일반 사용자 흐름 (목록·상세 조회 등) | 없음 | 약 50분 (+ 20명 반복 2번 각 11분) |
 | `scenario-a-browser.js` | **A 화면** 진짜 브라우저 1개로 화면 로딩 시간 측정 | 없음 | 약 5분 |
 | `scenario-e.js` | **E** 갑자기 사람이 몰릴 때 (스파이크) | 없음 | 약 15분 |
 | `scenario-f.js` | **F** API 하나씩 어디까지 버티는지 (처리량 한계) | 없음 | API당 약 28분 |
@@ -170,12 +170,16 @@ SMOKE=1 F_API=projects k6 run scenario-f.js
 - **노트북이 잠들지 않게** `caffeinate -i`를 앞에 붙인다.
 - 한 번에 시나리오 하나만 돌린다. (화면 측정과 H는 예외, 아래 참고)
 
+- **CSV도 같이 남긴다** (`--out csv=...`). k6 마지막 요약은 단계별 합계만 보여 준다. 1분 단위 변화(E 회복 시간, A 20명 반복의 회차별 비교)는 CSV에서 시각으로 잘라 본다.
+
 ```bash
 mkdir -p results
-caffeinate -i k6 run scenario-a.js 2>&1 | tee results/1회차-A.log
+caffeinate -i k6 run --out csv=results/1회차-A.csv scenario-a.js 2>&1 | tee results/1회차-A.log
 ```
 
 `results/`는 `.gitignore`에 있어서 레포에 올라가지 않는다.
+
+- **k6는 기준이 깨져도 스스로 멈추지 않는다.** A는 100명, F는 초당 80건까지 끝까지 간다. dev는 팀원도 같이 쓰므로, 화면의 k6 진행 상황과 Grafana를 보다가 p95 700ms나 5xx 1%가 한 단계 내내 깨지면 **Ctrl+C로 멈춘다.** 멈춰도 그때까지의 요약은 찍힌다.
 
 ### 2-3. 실행 순서 (1회차)
 
@@ -216,12 +220,20 @@ B_CONCURRENCY=5 B_COUNT=5  caffeinate -i k6 run scenario-b.js 2>&1 | tee results
 #### A 일반 흐름 + 화면 로딩
 
 ```bash
-# 터미널 1: A (5명 → 10명 → 20명 …)
-caffeinate -i k6 run scenario-a.js 2>&1 | tee results/A.log
+# 터미널 1: A (5 → 10 → 20 → 40 → 60 → 80 → 100명. 30초 동안 올리고 20명은 10분, 나머지는 5분 유지)
+caffeinate -i k6 run --out csv=results/A.csv scenario-a.js 2>&1 | tee results/A.log
 
-# 터미널 2: A가 20명 단계에 들어가면 브라우저 1개로 화면 측정 (10번 반복)
+# 터미널 2: A가 20명 유지 구간에 들어가면(시작 후 약 12분) 브라우저 1개로 화면 측정 (10번 반복)
 k6 run scenario-a-browser.js 2>&1 | tee results/A-화면.log
+
+# A가 끝난 뒤: 20명 10분을 2번 더 (설계의 "20명 10분 × 2~3회"). 회차마다 p95를 적는다
+for n in 2 3; do
+  A_STAGES='20:30s,20:10m' caffeinate -i k6 run --out csv=results/A-20명-$n.csv scenario-a.js 2>&1 | tee results/A-20명-$n.log
+done
 ```
+
+- 요약에 유지 구간마다 `stage:p3_20`처럼 따로 찍힌다. 이름은 `p<순번>_<인원>`이다 (p3_20 = 세 번째 유지 구간, 20명). `✗`가 처음 붙은 단계의 바로 앞 인원이 **최대 VU**다.
+- 올리는 30초(`ramp`)는 판정에서 뺀다.
 
 - 화면 측정은 **부하가 없을 때 한 번 먼저** 돌려서 기준값을 남긴다.
 - 브라우저는 무거우므로 **항상 1개만** 띄운다.
@@ -230,18 +242,23 @@ k6 run scenario-a-browser.js 2>&1 | tee results/A-화면.log
 #### E 스파이크 / G 지속 부하
 
 ```bash
-caffeinate -i k6 run scenario-e.js 2>&1 | tee results/E.log
+caffeinate -i k6 run --out csv=results/E.csv scenario-e.js 2>&1 | tee results/E.log
 caffeinate -i k6 run scenario-g.js 2>&1 | tee results/G.log             # 기본 20명으로 30분
 G_DURATION=60m caffeinate -i k6 run scenario-g.js 2>&1 | tee results/G.log   # 시간 바꾸기
 ```
+
+- E 유지 구간 이름: `p1_5` 몰리기 전 5명, `p2_40` 몰린 40명, `p3_5` 몰림이 끝난 뒤 5명. 합격 기준은 5xx 1% 이하뿐이고 단계별 p95는 비교용으로만 찍는다. 회복 시간(몰림이 끝난 시각부터 1분 단위 p95·5xx가 `p1_5` 수준으로 돌아온 시각까지)은 CSV에서 본다.
 
 #### F 처리량 한계 (API 하나씩)
 
 ```bash
 for api in projects orchestration-status change-requests view; do
-  F_API=$api caffeinate -i k6 run scenario-f.js 2>&1 | tee results/F-$api.log
+  F_API=$api caffeinate -i k6 run --out csv=results/F-$api.csv scenario-f.js 2>&1 | tee results/F-$api.log
 done
 ```
+
+- 조회 API 3개는 초당 5 → 80건(각 3분, 약 28분), **`view`(쓰기)는 자동으로 초당 5·10·20건만**(약 10분) 돈다.
+- 요약에 `stage:p4_20`(초당 20건)처럼 단계마다 찍힌다. `✗`가 붙지 않은 마지막 단계의 초당 건수가 그 API의 Pod 1개 처리량이다.
 
 #### C PDF 색인 — 비용 발생 (임베딩, 전체 약 $0.03)
 
@@ -267,6 +284,7 @@ B_CONCURRENCY=1 B_COUNT=2 k6 run scenario-b.js 2>&1 | tee results/C-2-중-B.log
 | 3 | 3 | `indexProjectIds[2]` | 긴 10개 | 60분 | 약 17분 |
 | 5 | 2 | `indexProjectIds[3]` | 큰 파일 2개 | 30분 | - |
 
+- `long-30p-05.pdf`는 AI 앱 청킹 버그로 항상 실패해서 **기본으로 빼고** 다음 파일(`long-30p-11`)로 채운다. 넣어서 돌리려면 `C_SKIP=`(빈 값)을 붙인다.
 - 색인은 AI worker 안에서 **1개씩** 처리된다. 2·3단계의 "동시 2·3개"는 실제로는 줄을 서는 모습을 보는 것이다.
 - 4단계는 12월 11일에 뺐다. `C_STAGE=4`는 오류로 멈춘다.
 - 중간에 끊겼으면 **남은 파일만** 다시 올린다. 이미 올라간 파일은 빼고 적는다.
@@ -289,8 +307,10 @@ D_STAGE=3 caffeinate -i k6 run scenario-d.js 2>&1 | tee results/D-3.log   # 서�
 #### H 일반 + AI 혼합 — 비용 발생
 
 ```bash
-H_COUNT=20 caffeinate -i k6 run scenario-h.js 2>&1 | tee results/H.log     # 일반 20명 + AI 20건, 약 20분
+H_COUNT=20 caffeinate -i k6 run --out csv=results/H.csv scenario-h.js 2>&1 | tee results/H.log     # 일반 20명 + AI 20건, 약 20분
 ```
+
+- 판정을 쉬지 않고 넣으면 20건이 5~7분 만에 끝나 나머지는 일반 사용자만 남는다. 그래서 AI 가상 사용자 2명이 각자 **약 108초에 1건씩** 넣어 20분 동안 고르게 섞는다 (판정 수·비용은 같다). AI 쪽은 마지막 판정을 기다리려고 최대 23분까지 돈다.
 
 ### 2-5. 결과 읽는 법
 
@@ -298,7 +318,7 @@ H_COUNT=20 caffeinate -i k6 run scenario-h.js 2>&1 | tee results/H.log     # 일
 
 | 지표 | 뜻 | 기준 |
 | --- | --- | --- |
-| `http_req_duration{scenario:…}` p(95) | 요청 100개 중 95번째로 느린 응답 | 700ms 미만 |
+| `http_req_duration{scenario:…}` p(95) | 요청 100개 중 95번째로 느린 응답. A·E·F는 `stage:p3_20`처럼 유지 구간마다 따로 | 700ms 미만 (E는 기록만) |
 | `server_errors` | 5xx 비율 | 1% 미만 |
 | `ai_job_seconds{items:le5}` p(95) | 항목 5개 이하 AI 판정 시간 | 60초 미만 |
 | `index_seconds{size:long}` p(95) | 30쪽 PDF 색인 시간 | 3분 미만 |
@@ -307,7 +327,8 @@ H_COUNT=20 caffeinate -i k6 run scenario-h.js 2>&1 | tee results/H.log     # 일
 | `page_load_ms{page:…}` | 화면 로딩 시간 (A 화면) | 기준 없음, 기록만 |
 
 - `http_req_failed`는 4xx도 세기 때문에 참고만 한다. 서버 문제는 `server_errors`로 본다.
-- B·C의 "끝났나?" 확인 요청은 `purpose: measure` 태그가 붙어 응답 시간 기준에서 빠진다.
+- B·C·D의 "끝났나?" 확인 요청과 C의 S3 업로드는 응답 시간 기준에서 빠진다. 사용자 요청(`kind:user`)만 본다.
+- B·H는 진행 상태 조회가 5xx면 3초 뒤 다시 조회하고, 6번 연속이면 그 판정을 실패로 센다. 한 번 흔들린 것으로 판정 기록이 사라지지 않게 하려는 것이다.
 
 ---
 
@@ -332,16 +353,18 @@ H_COUNT=20 caffeinate -i k6 run scenario-h.js 2>&1 | tee results/H.log     # 일
 | `A_STAGES` / `E_STAGES` / `G_STAGES` | 설계 단계 | `인원:시간,인원:시간` 형식으로 덮어쓰기 |
 | `G_DURATION` | `30m` | G 유지 시간 |
 | `F_API` | - | `projects`, `orchestration-status`, `change-requests`, `view` 중 하나 |
-| `F_STAGES` | 설계 단계 | 예: `5:3m,10:30s,10:3m,20:30s,20:3m` |
+| `F_STAGES` | 설계 단계 (`view`는 5·10·20만) | 예: `5:3m,10:30s,10:3m,20:30s,20:3m` |
 | `B_CONCURRENCY` / `B_COUNT` | `1` / `25` | 동시 판정 수 / 전체 판정 수 |
 | `B_ANSWER` | 기본 문장 | AI 질문에 보낼 답 |
-| `B_MAX_DURATION` | `15m` | B 최대 시간 |
+| `B_MAX_DURATION` | `30m` | B 최대 시간 (넘으면 남은 판정은 빠진다) |
 | `C_STAGE` | `1` | 1, 2, 3, 5 |
 | `C_VUS` / `C_MAX_DURATION` | 단계 표 | 동시 수 / 최대 시간 덮어쓰기 |
 | `C_FILES` | 전체 | 일부 파일만 올리기 |
+| `C_SKIP` | `long-30p-05.pdf` | 빼고 올릴 파일. 빈 값이면 모두 |
 | `D_STAGE` / `D_VUS` | `1` / `1` (3단계는 `2`) | 검토 단계 / 동시 수 |
 | `D_PROJECT_ID` | C 2단계 프로젝트 | D가 쓸 프로젝트 바꾸기 |
 | `H_COUNT` | `20` | H의 AI 판정 수 |
+| `H_AI_INTERVAL` | 계산값 (20건이면 108) | H에서 AI 가상 사용자 1명이 판정 1건을 넣는 간격(초) |
 | `BROWSER_ROUNDS` | `10` | 화면 측정 반복 수 |
 
 ---
@@ -358,7 +381,7 @@ H_COUNT=20 caffeinate -i k6 run scenario-h.js 2>&1 | tee results/H.log     # 일
 | `refresh 실패, 재로그인합니다` 경고 | refresh 쿠키 만료 | 그대로 둬도 됨 (자동으로 다시 로그인) |
 | 오래 걸리는 시나리오가 중간에 멈춤 | 노트북 잠자기 | `caffeinate -i`를 앞에 붙이기 |
 | 화면 측정에서 페이지가 안 뜸 (로컬) | 프론트 패키지 미설치 | 프론트 레포에서 `npm ci` 뒤 `bash scripts/msa-local.sh frontend` |
-| `long-30p-05.pdf`만 항상 색인 실패 | AI 쪽 청킹 버그 (GenAI 파트에 전달) | 성공률 98% 안에 들어오므로 그대로 진행 |
+| `long-30p-05.pdf`만 항상 색인 실패 | AI 쪽 청킹 버그 (GenAI 파트에 전달) | 기본으로 뺀다(`C_SKIP`). 넣으면 2단계 96.7%, 3단계 90%로 성공률 98% 기준에 못 미친다 |
 
 ---
 

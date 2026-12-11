@@ -21,8 +21,6 @@ export const reviewFailures = new Counter('review_failures')
 export const thresholds = {
   'http_req_duration{scenario:general}': ['p(95)<700'],
   'server_errors{scenario:general}': ['rate<0.01'],
-  'http_req_duration{scenario:spike}': ['p(95)<700'],
-  'server_errors{scenario:spike}': ['rate<0.01'],
   'http_req_duration{scenario:sustained}': ['p(95)<700'],
   'server_errors{scenario:sustained}': ['rate<0.01'],
 }
@@ -32,19 +30,17 @@ export const aiThresholds = {
   'ai_job_seconds{items:le5}': ['p(95)<60000'],
 }
 export const indexThresholds = {
-  'http_req_duration{scenario:index}': ['p(95)<700'],
+  // 사용자 요청(업로드 주소 받기·업로드 완료·문서 등록)만. S3 업로드와 완료 대기 조회는 뺀다
+  'http_req_duration{scenario:index,kind:user}': ['p(95)<700'],
   'server_errors{scenario:index}': ['rate<0.01'],
   'index_seconds{size:long}': ['p(95)<180000'],
   'index_success': ['rate>0.98'],
 }
 export const reviewThresholds = {
-  'http_req_duration{scenario:review}': ['p(95)<700'],
+  // 검토 요청만. 완료 대기 조회는 뺀다
+  'http_req_duration{scenario:review,kind:user}': ['p(95)<700'],
   'server_errors{scenario:review}': ['rate<0.01'],
   'review_failures': ['count<1'],
-}
-export const throughputThresholds = {
-  'http_req_duration{scenario:throughput}': ['p(95)<700'],
-  'server_errors{scenario:throughput}': ['rate<0.01'],
 }
 export function smoke() { return __ENV.SMOKE === '1' }
 export function smokeConfig() {

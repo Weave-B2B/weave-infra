@@ -25,6 +25,7 @@ export function runAiJob(projectId, changeRequestId, token, label = 'AI') {
   let started = Date.now()
   let readySince = null
   let notFoundSince = null
+  let serverErrorStreak = 0
   let questions = 0
   let items = 0
   while (Date.now() - started < 15 * 60 * 1000) {
@@ -36,7 +37,22 @@ export function runAiJob(projectId, changeRequestId, token, label = 'AI') {
       continue
     }
     notFoundSince = null
-    const view = statusResponse.json()
+    // 부하 중에는 CloudFront·ALB가 502·504 HTML을 돌려줄 수 있다. 한 번에 실패로 세거나(JSON 오류 본문)
+    // 반복이 통째로 끝나 기록이 사라지지(HTML 본문) 않게, 5xx는 조금 기다렸다 다시 조회하고 계속되면 실패로 센다.
+    if (statusResponse.status >= 500) {
+      serverErrorStreak += 1
+      if (serverErrorStreak > 5) return fail(label, changeRequestId, items, questions, `상태 조회 ${statusResponse.status}가 6번 연속`)
+      wait(3)
+      continue
+    }
+    serverErrorStreak = 0
+    if (statusResponse.status !== 200) return fail(label, changeRequestId, items, questions, `상태 조회 ${statusResponse.status}`)
+    let view
+    try {
+      view = statusResponse.json()
+    } catch (_) {
+      return fail(label, changeRequestId, items, questions, '상태 응답이 JSON이 아님')
+    }
     items = Array.isArray(view.items) ? view.items.length : items
     if (view.status === 'ready' && !readySince) readySince = Date.now()
     const result = judgeStatus(view.status, readySince)

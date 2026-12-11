@@ -13,7 +13,8 @@ export const options = {
       executor: 'shared-iterations',
       vus: smoke() ? 1 : Number(__ENV.B_CONCURRENCY || 2),
       iterations: smoke() ? 1 : Number(__ENV.B_COUNT || 25),
-      maxDuration: __ENV.B_MAX_DURATION || '15m',
+      // 25건 × 1건 최대 60초 ÷ 동시 2건 ≈ 13분이라 15분은 빠듯하다. 시간을 넘으면 남은 판정이 조용히 빠진다
+      maxDuration: __ENV.B_MAX_DURATION || '30m',
     },
   },
 }
