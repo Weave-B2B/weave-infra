@@ -40,6 +40,12 @@ k6 version        # k6 v2.x 이상이면 된다
 1. 회원가입
 2. 회사 만들기
 3. **회사 표준 단가표 등록** ← 빼먹으면 AI 판정이 아예 시작되지 않는다 (B·H가 404로 실패)
+   - 언제: 회사를 만든 직후, 준비 스크립트(1-5)를 돌리기 전
+   - 파일: 모노마켓 폴더의 `모노마켓 단가표 예시.xlsx`
+   - 어디에: 회사 설정의 **회사 표준 단가표**로 넣는다. 그러면 회사의 모든 프로젝트에 적용되어, 준비 스크립트가 프로젝트를 새로 만들어도 다시 넣을 필요가 없다.
+   - 웹 미리보기에서 "등록 가능"이 나오면 확정한다. 엑셀의 적용일이 오늘 이전이어야 AI가 쓴다.
+
+모노마켓 폴더의 나머지 파일(PDF 5개, `MM-IMPACT-001-v1.0.xlsx`)은 웹에서 올리지 않는다. 준비 스크립트가 올린다. 단가표만 직접 넣는 이유는, 등록이 "미리보기 → 확정" 두 단계이고 확정할 때 미리보기가 준 해시 값을 같이 보내야 해서 웹에서 한 번 누르는 게 간단하기 때문이다.
 
 ### 1-3. 테스트 파일 준비
 
@@ -88,6 +94,16 @@ k6 run -e OUTPUT_IDS="$LOADTEST_IDS" setup/prepare.js
 - 끝나면 `loadtest-ids.json`이 생긴다. 다른 시나리오는 모두 이 파일에서 프로젝트 ID를 읽는다.
 - **다시 돌리면 같은 이름의 프로젝트가 또 생긴다.** 파일이 이미 있으면 다시 돌리지 않는다.
 
+| 만드는 프로젝트 | 안에 넣는 것 | 쓰는 시나리오 |
+| --- | --- | --- |
+| AI 판정용 1개 (`aiProjectId`) | 모노마켓 PDF 5개 + 기준선 + 엑셀 1개 | A·E·F·G·B·H, D 1단계 |
+| 색인용 4개 (`indexProjectIds`) | 비어 있음 (C가 단계마다 PDF를 올릴 자리) | C, D 2·3단계 |
+
+**준비 스크립트가 하지 않는 것**
+
+- 단가표 등록: 웹에서 직접 한다 (1-2).
+- 변경 요청 만들기: 프로젝트만 만들어서 변경 요청은 0건이다. **그래서 실행은 B부터 한다** (2-3).
+
 정상이면 이렇게 끝난다.
 
 ```
@@ -106,10 +122,12 @@ cat "$LOADTEST_IDS"     # aiProjectId, indexProjectIds(4개) 등이 들어 있�
 
 본 실행 전에 꼭 돌린다. 모든 시나리오가 `SMOKE=1`이면 1명·1건으로 짧게 끝난다.
 
+B를 먼저 돌려야 A·E·F·G가 조회할 변경 요청이 생긴다.
+
 ```bash
-for s in a e g; do SMOKE=1 k6 run scenario-$s.js; done
+SMOKE=1 k6 run scenario-b.js        # ① 판정 1건 (OpenAI 약 $0.001). completed나 waiting_final_review로 끝나야 한다
+for s in a e g; do SMOKE=1 k6 run scenario-$s.js; done   # ② 일반 흐름
 SMOKE=1 F_API=projects k6 run scenario-f.js
-SMOKE=1 k6 run scenario-b.js        # OpenAI 1건 (약 $0.001)
 ```
 
 모두 `checks 100%`이고 빨간 `✗`가 없으면 본 실행으로 넘어간다.
@@ -127,9 +145,38 @@ caffeinate -i k6 run scenario-a.js 2>&1 | tee results/1회차-A.log
 
 `results/`는 `.gitignore`에 있어서 레포에 올라가지 않는다.
 
-### 2-3. 시나리오별 명령
+### 2-3. 실행 순서 (1회차)
+
+시나리오 사이에는 지표가 가라앉도록 5분 쉰다. 합계 약 7시간 50분.
+
+| 순서 | 시나리오 | 시간 | 이 순서인 이유 |
+| ---: | --- | ---: | --- |
+| 0 | 준비 (체크리스트 3장), 부하 없을 때 화면 측정 1번 | 30분 | 화면 로딩 기준값 |
+| 1 | **B 1단계** (판정 5건) | 15분 | A·E·F·G가 조회할 변경 요청을 만든다. 끝나면 OpenAI 비용 확인 |
+| 2 | A 일반 흐름 (+ 20명 단계에서 화면 측정) | 90분 | |
+| 3 | E 스파이크 | 20분 | |
+| 4 | F 처리량 한계 (API 4개) | 100분 | |
+| 5 | G 지속 부하 | 35분 | |
+| 6 | B 2단계 (동시 2건 25건) | 45분 | 비용을 본 뒤 나머지 판정 |
+| 7 | C 색인 1 → 2 → 3 → 5단계 | 60분 | 2단계 도중 판정 2건 겹치기 |
+| 8 | D 문서 검토 | 30분 | C에서 올린 문서를 쓴다 |
+| 9 | H 혼합 | 25분 | A·B 결과를 본 뒤 |
+
+- 시간이 모자라면 G를 마지막으로 미루거나 F의 API를 2개로 줄인다.
+- 한 시나리오는 중간에 끊지 않는다. 다른 날 이어서 하면 결과에 날짜와 이미지 태그를 같이 적는다.
+
+### 2-4. 시나리오별 명령
 
 아래는 모두 `set -a; source .env; set +a`를 한 터미널 기준이다.
+
+#### B AI 판정 — 비용 발생
+
+```bash
+# 1단계 (순서 1): 하나씩 5건 → 끝나면 OpenAI 비용 확인
+B_CONCURRENCY=1 B_COUNT=5  caffeinate -i k6 run scenario-b.js 2>&1 | tee results/B-1.log
+# 2단계 (순서 6): 동시 2건씩 25건
+B_CONCURRENCY=2 B_COUNT=25 caffeinate -i k6 run scenario-b.js 2>&1 | tee results/B-2.log
+```
 
 #### A 일반 흐름 + 화면 로딩
 
@@ -159,15 +206,6 @@ G_DURATION=60m caffeinate -i k6 run scenario-g.js 2>&1 | tee results/G.log   # �
 for api in projects orchestration-status change-requests view; do
   F_API=$api caffeinate -i k6 run scenario-f.js 2>&1 | tee results/F-$api.log
 done
-```
-
-#### B AI 판정 — 비용 발생
-
-```bash
-# 1단계: 하나씩 5건 → 끝나면 OpenAI 비용 확인
-B_CONCURRENCY=1 B_COUNT=5  caffeinate -i k6 run scenario-b.js 2>&1 | tee results/B-1.log
-# 2단계: 동시 2건씩 25건
-B_CONCURRENCY=2 B_COUNT=25 caffeinate -i k6 run scenario-b.js 2>&1 | tee results/B-2.log
 ```
 
 #### C PDF 색인 — 비용 발생 (임베딩, 전체 약 $0.03)
@@ -219,7 +257,7 @@ D_STAGE=3 caffeinate -i k6 run scenario-d.js 2>&1 | tee results/D-3.log   # 서�
 H_COUNT=20 caffeinate -i k6 run scenario-h.js 2>&1 | tee results/H.log     # 일반 20명 + AI 20건, 약 20분
 ```
 
-### 2-4. 결과 읽는 법
+### 2-5. 결과 읽는 법
 
 마지막 요약에서 아래 줄만 보면 된다. 기준을 넘으면 줄 앞에 `✗`가 붙는다.
 
@@ -281,7 +319,7 @@ H_COUNT=20 caffeinate -i k6 run scenario-h.js 2>&1 | tee results/H.log     # 일
 | `로그인 또는 회사 선택 실패` | 비밀번호 틀림, 회사 없음, `.env` 안 불러옴 | `set -a; source .env; set +a` 다시 |
 | B·H에서 실행이 404 | 회사 단가표가 없음 | 웹에서 회사 표준 단가표 등록 |
 | `PROJECT_BASELINE_DOCUMENT_NOT_READY` | 색인 끝나기 전에 기준선 지정 | 준비 스크립트가 알아서 기다림. 직접 했다면 READY 뒤에 |
-| 대상 변경 요청이 0건 | AI 결과가 아직 `TARGET_STATUSES` 상태가 아님 | 잠시 뒤 다시, 로컬 가짜 모델은 `waiting`을 추가 |
+| 대상 변경 요청이 0건 | B를 아직 안 돌렸거나, 판정이 아직 안 끝남 | B 1단계를 먼저 돌리고 끝난 뒤 실행. 로컬 가짜 모델은 `TARGET_STATUSES`에 `waiting` 추가 |
 | `refresh 실패, 재로그인합니다` 경고 | refresh 쿠키 만료 | 그대로 둬도 됨 (자동으로 다시 로그인) |
 | 오래 걸리는 시나리오가 중간에 멈춤 | 노트북 잠자기 | `caffeinate -i`를 앞에 붙이기 |
 | 화면 측정에서 페이지가 안 뜸 (로컬) | 프론트 패키지 미설치 | 프론트 레포에서 `npm ci` 뒤 `bash scripts/msa-local.sh frontend` |
