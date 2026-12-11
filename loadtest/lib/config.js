@@ -56,7 +56,14 @@ export function smokeConfig() {
     stages: [{ target: 1, duration: '1m' }],
   }
 }
-export const ids = __ENV.LOADTEST_IDS ? new SharedArray('loadtest ids', () => [JSON.parse(open(IDS_PATH))])[0] : {}
+export const ids = __ENV.LOADTEST_IDS ? new SharedArray('loadtest ids', () => {
+  try {
+    return [JSON.parse(open(IDS_PATH))]
+  } catch (_) {
+    console.warn(`ID 파일을 읽지 못했다: ${IDS_PATH} (준비 스크립트 전이면 정상, 아니면 LOADTEST_IDS 절대 경로 확인)`)
+    return [{}]
+  }
+})[0] : {}
 export function readIds() { return ids }
 export function stages(value, fallback) {
   if (!value) return fallback

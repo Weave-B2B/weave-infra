@@ -347,7 +347,7 @@ H_COUNT=20 caffeinate -i k6 run scenario-h.js 2>&1 | tee results/H.log     # 일
 
 | 증상 | 원인 | 해결 |
 | --- | --- | --- |
-| `stat …/lib/loadtest-ids.json: no such file` | `LOADTEST_IDS`가 상대 경로 | 절대 경로로 (`$PWD/loadtest-ids.json`) |
+| `ID 파일을 읽지 못했다` 경고 뒤 시나리오가 실패 | 준비 스크립트를 안 돌렸거나 `LOADTEST_IDS`가 상대 경로 | 준비 스크립트 먼저, 경로는 절대 경로로 (`$PWD/loadtest-ids.json`) |
 | `로그인 또는 회사 선택 실패` | 비밀번호 틀림, 회사 없음, `.env` 안 불러옴 | `set -a; source .env; set +a` 다시 |
 | B·H에서 실행이 404 | 회사 단가표가 없음 | 웹에서 회사 표준 단가표 등록 |
 | `PROJECT_BASELINE_DOCUMENT_NOT_READY` | 색인 끝나기 전에 기준선 지정 | 준비 스크립트가 알아서 기다림. 직접 했다면 READY 뒤에 |
