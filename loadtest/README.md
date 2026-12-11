@@ -20,7 +20,7 @@ dev EKS에 사용자 요청을 몰아서 보내고, 응답 시간·오류율·AI
 | `scenario-d.js` | **D** 문서 검토 | 있음 | 25~30분 |
 | `scenario-h.js` | **H** 일반 사용자 20명 + AI 판정 동시에 | 있음 | 약 25분 |
 
-`lib/`는 여러 시나리오가 같이 쓰는 코드(로그인, 토큰 갱신, 상태 확인, 기준값)다. `verify/storage.js`는 테스트 뒤 저장 대조(2-5)다.
+`lib/`는 여러 시나리오가 같이 쓰는 코드(로그인, 토큰 갱신, 상태 확인, 기준값)다. `verify/storage.js`는 테스트 뒤 저장 대조(2-5), `watch/stage_guard.py`는 A·F 단계 감시(2-2)다.
 
 ---
 
@@ -180,7 +180,7 @@ caffeinate -i k6 run --out csv=results/1회차-A.csv scenario-a.js 2>&1 | tee re
 `results/`는 `.gitignore`에 있어서 레포에 올라가지 않는다.
 
 - **Pod가 죽으면:** 부하 때문에 죽은 것(그 단계에서 OOM·재시작·5xx 급증)은 **그 단계가 한계라는 결과**다. 멈추고 시각·Pod·단계를 적은 뒤, Pod가 다시 뜨면(약 3분) 10분 쉬고 다음 시나리오로 넘어간다. 다시 돌리지 않는다. 배포가 끼었거나 시작 전부터 재시작 중이던 것처럼 부하와 상관없으면 그 시나리오를 처음부터 다시 돌린다.
-- **k6는 기준이 깨져도 스스로 멈추지 않는다.** A는 100명, F는 초당 80건까지 끝까지 간다. dev는 팀원도 같이 쓰므로, 화면의 k6 진행 상황과 Grafana를 보다가 p95 700ms나 5xx 1%가 한 단계 내내 깨지면 **Ctrl+C로 멈춘다.** 멈춰도 그때까지의 요약은 찍힌다.
+- **A·F는 감시 스크립트(`watch/stage_guard.py`)를 앞에 붙여 돌린다.** k6는 기준이 깨져도 스스로 멈추지 않는다. 감시 스크립트가 유지 구간이 끝날 때마다 그 구간 전체의 p95·5xx를 계산해 깨졌으면 k6를 멈춘다(Ctrl+C와 같아서 요약은 그대로 찍힘). F는 `dropped_iterations`가 생겨도 멈춘다. 판정 결과는 `[감시]`로 시작하는 줄로 찍힌다.
 
 ### 2-3. 실행 순서 (1회차)
 
@@ -222,14 +222,16 @@ B_CONCURRENCY=5 B_COUNT=5  caffeinate -i k6 run scenario-b.js 2>&1 | tee results
 
 ```bash
 # 터미널 1: A (5 → 10 → 20 → 40 → 60 → 80 → 100명. 30초 동안 올리고 20명은 10분, 나머지는 5분 유지)
-caffeinate -i k6 run --out csv=results/A.csv scenario-a.js 2>&1 | tee results/A.log
+python3 watch/stage_guard.py --csv results/A.csv -- \
+  caffeinate -i k6 run --out csv=results/A.csv scenario-a.js 2>&1 | tee results/A.log
 
 # 터미널 2: A가 20명 유지 구간에 들어가면(시작 후 약 12분) 브라우저 1개로 화면 측정 (10번 반복)
 k6 run scenario-a-browser.js 2>&1 | tee results/A-화면.log
 
 # A가 끝난 뒤: 20명 10분을 2번 더 (설계의 "20명 10분 × 2~3회"). 회차마다 p95를 적는다
 for n in 2 3; do
-  A_STAGES='20:30s,20:10m' caffeinate -i k6 run --out csv=results/A-20명-$n.csv scenario-a.js 2>&1 | tee results/A-20명-$n.log
+  A_STAGES='20:30s,20:10m' python3 watch/stage_guard.py --csv results/A-20명-$n.csv -- \
+    caffeinate -i k6 run --out csv=results/A-20명-$n.csv scenario-a.js 2>&1 | tee results/A-20명-$n.log
 done
 ```
 
@@ -254,7 +256,8 @@ G_DURATION=60m caffeinate -i k6 run scenario-g.js 2>&1 | tee results/G.log   # �
 
 ```bash
 for api in projects orchestration-status change-requests view; do
-  F_API=$api caffeinate -i k6 run --out csv=results/F-$api.csv scenario-f.js 2>&1 | tee results/F-$api.log
+  F_API=$api python3 watch/stage_guard.py --csv results/F-$api.csv -- \
+    caffeinate -i k6 run --out csv=results/F-$api.csv scenario-f.js 2>&1 | tee results/F-$api.log
 done
 ```
 
