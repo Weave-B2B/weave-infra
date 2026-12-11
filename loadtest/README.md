@@ -114,6 +114,38 @@ k6 run -e OUTPUT_IDS="$LOADTEST_IDS" setup/prepare.js
 cat "$LOADTEST_IDS"     # aiProjectId, indexProjectIds(4개) 등이 들어 있으면 성공
 ```
 
+### 1-6. 2회차 이후 C를 다시 돌릴 때
+
+C는 같은 프로젝트에 같은 PDF를 다시 올릴 수 없다. 따라서 2회차부터는 색인용 프로젝트 4개만 새로 만든다.
+
+먼저 1회차 ID 파일을 백업한다.
+
+```bash
+cp "$LOADTEST_IDS" loadtest-ids-1회차.json
+```
+
+그 다음 색인용 프로젝트만 준비한다.
+
+```bash
+ONLY_INDEX=1 ROUND=2회차 k6 run -e OUTPUT_IDS="$LOADTEST_IDS" setup/prepare.js
+```
+
+확인할 때는 `indexProjectIds`가 새 값으로 바뀌고 `previousIndexProjectIds`에 예전 값이 이어서 들어갔는지 본다.
+
+```bash
+cat "$LOADTEST_IDS"
+```
+
+다른 시나리오는 새로 준비할 것이 없다.
+
+| 시나리오 | 2회차에 쓰는 것 |
+| --- | --- |
+| A·E·F·G·B·H | 1회차의 AI 판정용 프로젝트를 그대로 쓴다. 단가표·기준선도 그대로다 |
+| C | 새로 만든 색인용 프로젝트 4개 |
+| D 2·3단계 | 새 색인용 2번째 프로젝트의 문서를 쓰므로 **C 2단계를 먼저** 돌린다 |
+
+- 1회차에 B가 만든 변경 요청이 남아 있어서 A·F·G가 조회할 대상은 1회차보다 많다. 결과를 비교할 때 이 점을 같이 적는다.
+
 ---
 
 ## 2. 실행하기

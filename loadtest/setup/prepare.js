@@ -1,13 +1,33 @@
+// 처음 한 번(전체 준비): k6 run -e OUTPUT_IDS="$LOADTEST_IDS" setup/prepare.js
+// 2회차 이후 C를 다시 돌릴 때: 같은 프로젝트에 같은 PDF는 중복으로 막히므로 색인용 프로젝트 4개만 새로 만든다.
+// AI 판정용 프로젝트·기준선은 그대로 다시 쓰고, ID 파일의 indexProjectIds만 바꾼다(예전 값은 previousIndexProjectIds에 남김).
+// ONLY_INDEX=1 ROUND=2회차 k6 run -e OUTPUT_IDS="$LOADTEST_IDS" setup/prepare.js
+
 import http from 'k6/http'
 import { sha256 } from 'k6/crypto'
 import { login, request, id, wait } from '../lib/http.js'
 
+const onlyIndex = __ENV.ONLY_INDEX === '1'
 const monoDir = __ENV.MONO_DIR || ''
 const pdfNames = { CONTRACT: 'CTR-A-001-v1.0.pdf', SOW: 'SOW-A-001-v1.0.pdf', FUNCTIONAL_SPEC: 'FSP-A-001-v1.0.pdf', QUOTATION: 'QUO-A-001-v1.0.pdf', CHANGE_ORDER: 'CO-A-001-v1.0.pdf' }
 const workbookName = 'MM-IMPACT-001-v1.0.xlsx'
 const files = {}
-for (const [type, name] of Object.entries(pdfNames)) files[type] = { filename: name, bytes: open(`${monoDir}/${name}`, 'b'), documentType: type }
-files.IMPACT_WORKBOOK = { filename: workbookName, bytes: open(`${monoDir}/${workbookName}`, 'b'), documentType: 'IMPACT_WORKBOOK' }
+if (!onlyIndex) {
+  for (const [type, name] of Object.entries(pdfNames)) files[type] = { filename: name, bytes: open(`${monoDir}/${name}`, 'b'), documentType: type }
+  files.IMPACT_WORKBOOK = { filename: workbookName, bytes: open(`${monoDir}/${workbookName}`, 'b'), documentType: 'IMPACT_WORKBOOK' }
+}
+
+let existingIds = null
+if (onlyIndex) {
+  const idsPath = __ENV.LOADTEST_IDS
+  if (!idsPath) throw new Error('ONLY_INDEX=1 실행에는 LOADTEST_IDS(절대 경로)가 필요하다.')
+  try {
+    existingIds = JSON.parse(open(idsPath, 't'))
+  } catch (error) {
+    throw new Error(`LOADTEST_IDS 파일을 읽을 수 없다: ${idsPath} (${error.message})`)
+  }
+  if (!existingIds.aiProjectId) throw new Error(`LOADTEST_IDS 파일에 aiProjectId가 없다: ${idsPath}`)
+}
 
 export const options = { scenarios: { setup: { executor: 'shared-iterations', vus: 1, iterations: 1 } }, thresholds: {} }
 
@@ -55,6 +75,13 @@ function waitForProcessingMany(session, projectId, entries, acceptedStatuses) {
 
 export function setup() {
   const session = login()
+  if (onlyIndex) {
+    const previousIndexProjectIds = [...(existingIds.previousIndexProjectIds || []), ...(existingIds.indexProjectIds || [])]
+    const round = __ENV.ROUND || new Date().toISOString().slice(0, 10).replaceAll('-', '')
+    const indexProjectIds = [1, 2, 3, 4].map(number => project(session, `부하테스트-색인-${number}-${round}`))
+    return { ...existingIds, indexProjectIds, previousIndexProjectIds }
+  }
+
   const aiProjectId = project(session, '부하테스트-AI판정')
   const indexProjectIds = [1, 2, 3, 4].map(number => project(session, `부하테스트-색인-${number}`))
   const contractDocuments = Object.keys(pdfNames).map(type => ({ file: files[type], result: upload(session, aiProjectId, files[type], 'CONTRACT_DOCUMENT') }))
