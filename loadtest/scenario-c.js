@@ -1,7 +1,7 @@
 import http from 'k6/http'
 import { SharedArray } from 'k6/data'
 import exec from 'k6/execution'
-import { indexThresholds, smoke, ids, indexSeconds, s3UploadSeconds, indexFailures, indexSuccess } from './lib/config.js'
+import { indexThresholds, smoke, ids, indexSeconds, s3UploadSeconds, indexFailures, indexSuccess, uploadFailures } from './lib/config.js'
 import { request, tokenFor, id, wait } from './lib/http.js'
 
 const dir = __ENV.PDF_DIR || ''
@@ -56,8 +56,8 @@ function documentType(row) {
 
 function fail(file, response, label, started, size) {
   if (response.status >= 200 && response.status < 300) return false
-  indexFailures.add(1)
-  indexSuccess.add(0)
+  // 문서 등록 전 단계라 색인 큐에 들어가지 않았다. 색인 성공률 분모에서 빼고 업로드 실패로 따로 센다
+  uploadFailures.add(1, { size, step: label })
   const seconds = Math.round((Date.now() - started) / 1000)
   console.log(`C ${file} ${seconds}s FAILED size=${size} step=${label} status=${response.status} body=${String(response.body).slice(0, 200)}`)
   return true

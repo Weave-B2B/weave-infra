@@ -1,6 +1,6 @@
 import { check } from 'k6'
 import exec from 'k6/execution'
-import { aiSentences, runAiJob } from './lib/aijob.js'
+import { aiSentences, fail, runAiJob } from './lib/aijob.js'
 import { aiThresholds, ids, smoke } from './lib/config.js'
 import { request, tokenFor, id } from './lib/http.js'
 
@@ -36,4 +36,5 @@ export default function (data) {
   check(response, { 'change request created': result => result.status >= 200 && result.status < 300 })
   const changeRequestId = response.json('changeRequestId')
   if (changeRequestId) runAiJob(data.projectId, changeRequestId, token, 'B')
+    else fail('B', '--------', 0, 0, `변경 요청 등록 실패 ${response.status}`)
 }

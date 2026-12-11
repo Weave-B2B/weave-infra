@@ -61,6 +61,9 @@ export function runAiJob(projectId, changeRequestId, token, label = 'AI') {
       if (!question?.question_id) return fail(label, changeRequestId, items, questions, '질문 ID 없음')
       questions += 1
       aiJobQuestions.add(1)
+      // 질문 도착 = worker가 끝난 1회다 (설계: 질문·검토 대기에서 작업이 끝나고, 답한 뒤 실행은 새 1회). 이 구간도 기록한다
+      aiJobSeconds.add(Date.now() - started, { items: itemTag(items), end: 'question' })
+      logResult(label, changeRequestId, started, items, questions, 'question')
       const answerBody = { expectedStateRevision: view.stateRevision, operationId: operationId(), questionId: question.question_id, answer: __ENV.B_ANSWER || '모르겠습니다, 일반적인 기준으로 진행해 주세요', disposition: 'provided' }
       const answer = request('POST', `/api/v1/projects/${id(projectId)}/change-requests/${id(changeRequestId)}/orchestrations/answers`, token, answerBody, { tags: { kind: 'user' } })
       if (answer.status < 200 || answer.status >= 300) return fail(label, changeRequestId, items, questions, `답변 실패 ${answer.status}`)
@@ -70,10 +73,11 @@ export function runAiJob(projectId, changeRequestId, token, label = 'AI') {
     }
     if (result === 'hold') {
       aiJobHolds.add(1)
+      aiJobSeconds.add(Date.now() - started, { items: itemTag(items), end: 'hold' })
       return logResult(label, changeRequestId, started, items, questions, 'hold')
     }
     if (result === 'done') {
-      aiJobSeconds.add(Date.now() - started, { items: itemTag(items) })
+      aiJobSeconds.add(Date.now() - started, { items: itemTag(items), end: 'done' })
       return logResult(label, changeRequestId, started, items, questions, 'completed')
     }
     if (result === 'failed') return fail(label, changeRequestId, items, questions, '실패 상태')
@@ -87,7 +91,7 @@ function logResult(label, changeRequestId, started, items, questions, result) {
   return result
 }
 
-function fail(label, changeRequestId, items, questions, reason) {
+export function fail(label, changeRequestId, items, questions, reason) {
   aiJobFailures.add(1)
   console.log(`${label} ${String(changeRequestId).slice(0, 8)} failed ${reason} items=${items} questions=${questions}`)
   return 'failed'

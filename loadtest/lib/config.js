@@ -15,6 +15,7 @@ export const aiJobFailures = new Counter('ai_job_failures')
 export const indexSeconds = new Trend('index_seconds', true)
 export const s3UploadSeconds = new Trend('s3_upload_seconds', true)
 export const indexFailures = new Counter('index_failures')
+export const uploadFailures = new Counter('upload_failures')
 export const indexSuccess = new Rate('index_success')
 export const reviewSeconds = new Trend('review_seconds', true)
 export const reviewFailures = new Counter('review_failures')
@@ -28,13 +29,18 @@ export const aiThresholds = {
   'http_req_duration{scenario:ai,kind:user}': ['p(95)<700'],
   'server_errors{scenario:ai}': ['rate<0.01'],
   'ai_job_seconds{items:le5}': ['p(95)<60000'],
+  // 설계 B·H 합격 기준 "실패 없음": 등록 실패, error 상태, 시간 초과, 상태 조회 오류를 모두 센다
+  'ai_job_failures': ['count<1'],
 }
 export const indexThresholds = {
   // 사용자 요청(업로드 주소 받기·업로드 완료·문서 등록)만. S3 업로드와 완료 대기 조회는 뺀다
   'http_req_duration{scenario:index,kind:user}': ['p(95)<700'],
   'server_errors{scenario:index}': ['rate<0.01'],
   'index_seconds{size:long}': ['p(95)<180000'],
+  // 색인 성공률은 큐에 들어간 것(문서 등록 성공)만 분모로 센다
   'index_success': ['rate>0.98'],
+  // 큐에 들어가기 전 실패(업로드 주소·S3·업로드 완료·문서 등록)는 따로 센다
+  'upload_failures': ['count<1'],
 }
 export const reviewThresholds = {
   // 검토 요청만. 완료 대기 조회는 뺀다

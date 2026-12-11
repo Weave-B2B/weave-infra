@@ -25,8 +25,8 @@ const writeStages = [
   { target: 20, duration: '3m' },
 ]
 const fStages = smokeSettings.enabled ? smokeSettings.stages : stages(__ENV.F_STAGES, api === 'view' ? writeStages : readStages)
-// 유지 구간 이름: p<순번>_<초당 건수> (예: p4_20 = 초당 20건)
-const plan = stagePlan(fStages, startRate)
+// 유지 구간 이름: p<순번>_<초당 건수> (예: p4_20 = 초당 20건). 설계대로 단계마다 첫 1분은 판정에서 뺀다
+const plan = stagePlan(fStages, startRate, () => (smokeSettings.enabled ? 0 : 60))
 
 export const options = {
   thresholds: stageThresholds('throughput', plan),

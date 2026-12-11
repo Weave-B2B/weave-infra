@@ -73,17 +73,39 @@ function waitForProcessingMany(session, projectId, entries, acceptedStatuses) {
   if (pending.length) throw new Error(`색인 대기 시간 초과: ${pending.map(entry => entry.file.filename).join(', ')}`)
 }
 
+// 같은 이름의 프로젝트가 이미 있으면 멈춘다. 다시 돌리면 같은 이름이 또 생겨 ID 파일과 실제 데이터가 어긋난다.
+// 색인용 프로젝트만 새로 만들 때는 ONLY_INDEX=1 (ROUND로 이름이 달라짐)
+function requireNewNames(session, names) {
+  const existing = new Set()
+  let page = 0
+  let totalPages = 1
+  do {
+    const response = request('GET', `/api/v1/projects?scope=ALL&page=${page}&size=100`, session)
+    requireSuccess('프로젝트 목록', response, '프로젝트 목록 조회')
+    const body = response.json()
+    for (const item of body.content || []) existing.add(item.projectName)
+    totalPages = Number(body.totalPages || 1)
+    page += 1
+  } while (page < totalPages)
+  const duplicated = names.filter(name => existing.has(name))
+  if (duplicated.length) throw new Error(`이미 있는 프로젝트라 멈춘다: ${duplicated.join(', ')} (준비는 한 번만. 색인용만 새로 만들려면 ONLY_INDEX=1 ROUND=<회차>)`)
+}
+
 export function setup() {
   const session = login()
   if (onlyIndex) {
     const previousIndexProjectIds = [...(existingIds.previousIndexProjectIds || []), ...(existingIds.indexProjectIds || [])]
     const round = __ENV.ROUND || new Date().toISOString().slice(0, 10).replaceAll('-', '')
-    const indexProjectIds = [1, 2, 3, 4].map(number => project(session, `부하테스트-색인-${number}-${round}`))
+    const names = [1, 2, 3, 4].map(number => `부하테스트-색인-${number}-${round}`)
+    requireNewNames(session, names)
+    const indexProjectIds = names.map(name => project(session, name))
     return { ...existingIds, indexProjectIds, previousIndexProjectIds }
   }
 
+  const indexNames = [1, 2, 3, 4].map(number => `부하테스트-색인-${number}`)
+  requireNewNames(session, ['부하테스트-AI판정', ...indexNames])
   const aiProjectId = project(session, '부하테스트-AI판정')
-  const indexProjectIds = [1, 2, 3, 4].map(number => project(session, `부하테스트-색인-${number}`))
+  const indexProjectIds = indexNames.map(name => project(session, name))
   const contractDocuments = Object.keys(pdfNames).map(type => ({ file: files[type], result: upload(session, aiProjectId, files[type], 'CONTRACT_DOCUMENT') }))
   waitForProcessingMany(session, aiProjectId, contractDocuments, ['READY'])
   const baseline = request('POST', `/api/v1/projects/${id(aiProjectId)}/baselines`, session, {
@@ -101,6 +123,11 @@ export default function () {}
 
 export function handleSummary(data) {
   const outputPath = __ENV.OUTPUT_IDS || 'loadtest-ids.json'
+  // setup이 중간에 멈추면 setup_data가 비어 있다. 그때 쓰면 기존 ID 파일을 빈 값으로 덮어쓰므로 쓰지 않는다
+  if (!data.setup_data?.aiProjectId) {
+    console.error(`준비가 끝나지 않아 ID 파일을 쓰지 않았다: ${outputPath}`)
+    return {}
+  }
   console.log(`저장 경로: ${outputPath}`)
-  return { [outputPath]: JSON.stringify(data.setup_data || {}, null, 2) }
+  return { [outputPath]: JSON.stringify(data.setup_data, null, 2) }
 }

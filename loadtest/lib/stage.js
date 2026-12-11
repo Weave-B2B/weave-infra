@@ -10,25 +10,31 @@ export function durationSeconds(duration) {
 
 // 단계 목록을 "유지 구간"과 "올리는·내리는 구간"으로 나눈다.
 // 앞 단계와 목표가 같은 단계가 유지 구간이고, 이름은 p<순번>_<인원 또는 초당 건수>다. (예: p3_20 = 세 번째 유지 구간, 20명)
-export function stagePlan(stages, start) {
+// warmupSeconds(target)만큼 유지 구간 앞부분은 'warmup'으로 따로 떼어 판정에서 뺀다 (설계: F는 단계마다 첫 1분, A 20명은 앞 2분).
+export function stagePlan(stages, start, warmupSeconds = () => 0) {
   let previous = start
   let elapsed = 0
   let plateau = 0
-  return stages.map(stage => {
+  const plan = []
+  for (const stage of stages) {
     const seconds = durationSeconds(stage.duration)
-    const label = stage.target === previous ? `p${++plateau}_${stage.target}` : 'ramp'
-    const item = { from: elapsed, to: elapsed + seconds, label }
+    if (stage.target === previous) {
+      const label = `p${++plateau}_${stage.target}`
+      const warmup = Math.min(warmupSeconds(stage.target), seconds)
+      if (warmup > 0) plan.push({ from: elapsed, to: elapsed + warmup, label: 'warmup' })
+      plan.push({ from: elapsed + warmup, to: elapsed + seconds, label })
+    } else plan.push({ from: elapsed, to: elapsed + seconds, label: 'ramp' })
     previous = stage.target
     elapsed += seconds
-    return item
-  })
+  }
+  return plan
 }
 
 // 유지 구간마다 기준을 건다. 그래야 k6 요약에 단계별 p95·5xx 비율이 따로 찍히고, 어느 단계에서 깨졌는지 ✗로 보인다.
 export function stageThresholds(scenario, plan, durationRule = 'p(95)<700', errorRule = 'rate<0.01') {
   const result = {}
   for (const { label } of plan) {
-    if (label === 'ramp') continue
+    if (label === 'ramp' || label === 'warmup') continue
     result[`http_req_duration{scenario:${scenario},stage:${label}}`] = [durationRule]
     result[`server_errors{scenario:${scenario},stage:${label}}`] = [errorRule]
   }
