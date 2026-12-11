@@ -1,211 +1,372 @@
-# dev 부하 테스트
+# dev 부하 테스트 (k6)
 
-이 폴더는 `chore/#120`의 dev 부하 테스트용 k6 스크립트다. 모든 명령은 이 저장소에서 실행한다. 실제 서버를 자동으로 실행하지 않는다.
+dev EKS에 사용자 요청을 몰아서 보내고, 응답 시간·오류율·AI 처리 시간이 기준 안에 드는지 확인하는 k6 스크립트다. (이슈 #120)
 
-## 폴더 구조
+- 실제 서버를 띄우거나 끄지 않는다. 이미 떠 있는 서버(로컬 compose 또는 dev)에 요청만 보낸다.
+- 비밀번호·토큰·PDF는 레포에 넣지 않는다. 모두 `.env`(레포에 안 올라감)로 넘긴다.
 
-- `lib/config.js`: 환경 변수, ID 읽기, 공통 threshold
-- `lib/http.js`: 로그인, 50분 토큰 갱신/재로그인, Authorization 헤더
-- `lib/targets.js`: `TARGET_STATUSES`에 맞는 변경 요청·검토 버전·요청 항목 대상 수집
-- `lib/status.js`: 오케스트레이션 상태 판정과 완료 대기
-- `setup/prepare.js`: AI 판정 프로젝트와 색인 프로젝트를 만들고 파일을 준비
-- `scenario-a.js`: 설계의 A 일반 흐름
-- `scenario-a-browser.js`: 실제 브라우저 1개로 로그인·프로젝트 목록·변경 요청 목록·상세 화면 로딩 측정
-- `scenario-e.js`: 설계의 E 스파이크
-- `scenario-f.js`: 설계의 F 처리량 한계
-- `scenario-g.js`: 설계의 G 지속 부하
-- `scenario-b.js`: B AI 판정(변경 요청 등록·상태 대기·질문 답변)
-- `scenario-c.js`: C PDF 업로드·색인
-- `scenario-d.js`: D 문서 검토
-- `scenario-h.js`: H 일반 흐름과 AI 판정 혼합
+## 한눈에 보기
 
-## 환경 변수
+| 파일 | 하는 일 | OpenAI 비용 | 걸리는 시간 |
+| --- | --- | :---: | ---: |
+| `setup/prepare.js` | 테스트 프로젝트·문서 준비 (처음 한 번) | 색인만 조금 | 약 10분 |
+| `scenario-a.js` | **A** 일반 사용자 흐름 (목록·상세 조회 등) | 없음 | 약 40분 |
+| `scenario-a-browser.js` | **A 화면** 진짜 브라우저 1개로 화면 로딩 시간 측정 | 없음 | 약 5분 |
+| `scenario-e.js` | **E** 갑자기 사람이 몰릴 때 (스파이크) | 없음 | 약 15분 |
+| `scenario-f.js` | **F** API 하나씩 어디까지 버티는지 (처리량 한계) | 없음 | API당 약 28분 |
+| `scenario-g.js` | **G** 오래 켜 둘 때 (지속 부하) | 없음 | 기본 30분 |
+| `scenario-b.js` | **B** AI 판정 (변경 요청 등록 → 결과 대기 → 질문 답하기) | 있음 | 40~60분 |
+| `scenario-c.js` | **C** PDF 올리기와 색인 | 있음 (임베딩) | 약 60분 |
+| `scenario-d.js` | **D** 문서 검토 | 있음 | 25~30분 |
+| `scenario-h.js` | **H** 일반 사용자 20명 + AI 판정 동시에 | 있음 | 약 25분 |
 
-`loadtest/.env.example`을 `.env`로 복사해 `BASE_URL`, `LOADTEST_EMAIL`, `LOADTEST_PASSWORD`, `LOADTEST_IDS`, `MONO_DIR`, `TARGET_STATUSES`를 채운다. k6는 `__ENV`로 셸 환경 변수를 읽으므로 다음처럼 한 번 내보내면 각 명령에 `-e`를 붙이지 않아도 된다.
+`lib/`는 여러 시나리오가 같이 쓰는 코드(로그인, 토큰 갱신, 상태 확인, 기준값)다.
 
-```bash
-set -a; source loadtest/.env; set +a
-```
+---
 
-`LOADTEST_COMPANY_ID`를 지정하면 로그인 응답의 해당 회사를 사용하고, 생략하면 첫 번째 회사를 사용한다. 회사가 없거나 지정한 회사가 로그인 응답에 없으면 로그인 단계에서 중단한다. 비밀번호·토큰·문서는 저장소에 넣지 않는다. 준비 스크립트는 `MONO_DIR` 안의 문서를 init 단계에서 읽고 크기·SHA-256을 계산한다. `A_STAGES`, `E_STAGES`, `G_STAGES`는 `5:5m,10:5m,...` 형식으로 기본 단계를 덮어쓰며, G는 `G_DURATION=60m`처럼 지속 시간을 바꿀 수 있다.
+## 1. 처음 한 번만 하는 준비
 
-토큰은 1시간 유효하며, k6가 기본적으로 반복(iteration)마다 쿠키를 지우므로 A는 `noCookiesReset`을 켜서 VU의 refresh 쿠키를 유지한다. `TOKEN_REFRESH_SECONDS`로 토큰을 다시 받을 주기를 초 단위로 조정할 수 있고, 기본값은 3000초다. F는 API 하나당 단계 합계가 50분을 넘으면 중단한다.
-
-모든 시나리오는 `SMOKE=1`이면 1명·약 1분의 짧은 실행으로 바뀐다. F는 `F_API=projects|orchestration-status|change-requests|view`로 한 API를 고른다.
-
-## 화면 로딩 측정 (A와 함께 실행)
-
-화면 로딩 측정은 k6 브라우저 모듈(`k6/browser`)로 진짜 브라우저 1개(VU 1)를 사용한다. `BROWSER_ROUNDS` 기본값은 10이고, threshold 없이 `page_load_ms`(태그 `page:projects`, `page:change_requests`, `page:change_request_detail`)와 k6가 자동 수집하는 `browser_web_vital_*` 지표만 기록한다. 실행 전 부하가 없을 때 한 번 먼저 확인한다.
-
-로컬에서는 먼저 프론트를 별도 터미널에서 띄운다.
+### 1-1. k6 설치
 
 ```bash
-bash scripts/msa-local.sh frontend
+brew install k6
+k6 version        # k6 v2.x 이상이면 된다
 ```
 
-그 다음 A 20명 단계에서 다른 터미널로 이 스크립트를 실행한다. `FRONT_URL`은 로컬 Vite 기본값 `http://localhost:5173`, dev에서는 CloudFront 주소로 지정한다.
+### 1-2. 테스트 계정 준비 (웹에서)
+
+부하 테스트 전용 계정으로 아래 3가지를 해 둔다. dev는 웹 화면에서 하면 된다. (로컬 compose에서 명령으로 하는 방법은 맨 아래 [부록 A](#부록-a-로컬-compose에서-계정-만들기)에 있다.)
+
+1. 회원가입
+2. 회사 만들기
+3. **회사 표준 단가표 등록** ← 빼먹으면 AI 판정이 아예 시작되지 않는다 (B·H가 404로 실패)
+
+### 1-3. 테스트 파일 준비
+
+| 폴더 | 무엇 | 쓰는 곳 |
+| --- | --- | --- |
+| 모노마켓 문서 폴더 (`01_모노마켓 2`) | 계약서·SOW 등 기준 문서와 엑셀 | 준비 스크립트 |
+| 부하 테스트 PDF 폴더 | `manifest.csv`와 짧은·중간·긴·큰 PDF | C |
+
+### 1-4. `.env` 만들기
+
+모든 명령은 **`loadtest` 폴더 안에서** 실행한다.
 
 ```bash
-FRONT_URL=http://localhost:5173 BROWSER_ROUNDS=10 \
-  k6 run -e BASE_URL=http://localhost:8080 \
-  -e FRONT_URL=http://localhost:5173 \
-  -e LOADTEST_EMAIL="$LOADTEST_EMAIL" -e LOADTEST_PASSWORD="$LOADTEST_PASSWORD" \
-  -e LOADTEST_IDS=loadtest-ids.json scenario-a-browser.js
+cd weave-infra/loadtest
+cp .env.example .env
 ```
 
-별도 터미널에서 일반 흐름 A를 20명 단계로 실행하는 예시는 다음과 같다.
+`.env`를 열어 채운다.
 
 ```bash
-A_STAGES='5:5m,10:5m,20:10m' k6 run scenario-a.js
+BASE_URL=https://<dev CloudFront 주소>      # 로컬은 http://localhost:8080 (프론트 5173 아님)
+FRONT_URL=https://<dev CloudFront 주소>     # 화면 측정용. 로컬은 http://localhost:5173
+LOADTEST_EMAIL=<테스트 계정 이메일>
+LOADTEST_PASSWORD=<테스트 계정 비밀번호>
+LOADTEST_IDS=$PWD/loadtest-ids.json        # 꼭 절대 경로 ($PWD 그대로 두면 된다)
+MONO_DIR="/Users/<나>/Downloads/01_모노마켓 2"
+PDF_DIR=/Users/<나>/Downloads/weave-loadtest-pdfs
+TARGET_STATUSES=waiting_final_review,completed
 ```
 
-브라우저는 무거우므로 이 측정 스크립트는 항상 1개만 실행한다.
+> **`LOADTEST_IDS`는 절대 경로여야 한다.** `loadtest-ids.json`처럼 적으면 k6가 `lib/loadtest-ids.json`을 찾다가 멈춘다.
 
-## 로컬 compose와 dev 실행
+터미널을 새로 열 때마다 한 번 불러온다. 이러면 아래 명령에 `-e ...`를 붙이지 않아도 된다.
 
-로컬 MSA의 `backend-gateway`는 `GATEWAY_PORT` 기본값 `8080`을 컨테이너 포트 `8080`으로 매핑한다. 따라서 `BASE_URL=http://localhost:8080`을 사용한다. 프론트 개발 서버 주소가 아니라 API 게이트웨이 주소를 사용한다.
+```bash
+set -a; source .env; set +a
+```
 
-로컬 compose에서 다음 순서로 준비한다. 계정과 비밀번호는 셸 환경 변수로만 전달한다. 아래 예시의 `RATE_CARD_FILE`은 실제 단가표 파일 경로로 바꾼다.
+### 1-5. 준비 스크립트 실행 (딱 한 번)
 
-1. MSA를 시작한다.
+```bash
+k6 run -e OUTPUT_IDS="$LOADTEST_IDS" setup/prepare.js
+```
+
+- 하는 일: 프로젝트 5개 생성 → 모노마켓 PDF 올리기 → 색인 끝날 때까지 대기 → 기준선 지정 → 엑셀 올리기
+- 끝나면 `loadtest-ids.json`이 생긴다. 다른 시나리오는 모두 이 파일에서 프로젝트 ID를 읽는다.
+- **다시 돌리면 같은 이름의 프로젝트가 또 생긴다.** 파일이 이미 있으면 다시 돌리지 않는다.
+
+정상이면 이렇게 끝난다.
+
+```
+✓ checks.........: 100.00%
+```
+
+```bash
+cat "$LOADTEST_IDS"     # aiProjectId, indexProjectIds(4개) 등이 들어 있으면 성공
+```
+
+---
+
+## 2. 실행하기
+
+### 2-1. 먼저 스모크(1명, 약 1분)로 확인
+
+본 실행 전에 꼭 돌린다. 모든 시나리오가 `SMOKE=1`이면 1명·1건으로 짧게 끝난다.
+
+```bash
+for s in a e g; do SMOKE=1 k6 run scenario-$s.js; done
+SMOKE=1 F_API=projects k6 run scenario-f.js
+SMOKE=1 k6 run scenario-b.js        # OpenAI 1건 (약 $0.001)
+```
+
+모두 `checks 100%`이고 빨간 `✗`가 없으면 본 실행으로 넘어간다.
+
+### 2-2. 본 실행 공통 규칙
+
+- **결과는 항상 파일로 남긴다.** k6가 찍는 경고·작업별 줄은 터미널에만 나오고 서버(Grafana·Loki)에는 남지 않는다.
+- **노트북이 잠들지 않게** `caffeinate -i`를 앞에 붙인다.
+- 한 번에 시나리오 하나만 돌린다. (화면 측정과 H는 예외, 아래 참고)
+
+```bash
+mkdir -p results
+caffeinate -i k6 run scenario-a.js 2>&1 | tee results/1회차-A.log
+```
+
+`results/`는 `.gitignore`에 있어서 레포에 올라가지 않는다.
+
+### 2-3. 시나리오별 명령
+
+아래는 모두 `set -a; source .env; set +a`를 한 터미널 기준이다.
+
+#### A 일반 흐름 + 화면 로딩
+
+```bash
+# 터미널 1: A (5명 → 10명 → 20명 …)
+caffeinate -i k6 run scenario-a.js 2>&1 | tee results/A.log
+
+# 터미널 2: A가 20명 단계에 들어가면 브라우저 1개로 화면 측정 (10번 반복)
+k6 run scenario-a-browser.js 2>&1 | tee results/A-화면.log
+```
+
+- 화면 측정은 **부하가 없을 때 한 번 먼저** 돌려서 기준값을 남긴다.
+- 브라우저는 무거우므로 **항상 1개만** 띄운다.
+- 단계를 바꾸려면: `A_STAGES='5:5m,10:5m,20:10m' k6 run scenario-a.js` (`인원:시간`을 쉼표로)
+
+#### E 스파이크 / G 지속 부하
+
+```bash
+caffeinate -i k6 run scenario-e.js 2>&1 | tee results/E.log
+caffeinate -i k6 run scenario-g.js 2>&1 | tee results/G.log             # 기본 20명으로 30분
+G_DURATION=60m caffeinate -i k6 run scenario-g.js 2>&1 | tee results/G.log   # 시간 바꾸기
+```
+
+#### F 처리량 한계 (API 하나씩)
+
+```bash
+for api in projects orchestration-status change-requests view; do
+  F_API=$api caffeinate -i k6 run scenario-f.js 2>&1 | tee results/F-$api.log
+done
+```
+
+#### B AI 판정 — 비용 발생
+
+```bash
+# 1단계: 하나씩 5건 → 끝나면 OpenAI 비용 확인
+B_CONCURRENCY=1 B_COUNT=5  caffeinate -i k6 run scenario-b.js 2>&1 | tee results/B-1.log
+# 2단계: 동시 2건씩 25건
+B_CONCURRENCY=2 B_COUNT=25 caffeinate -i k6 run scenario-b.js 2>&1 | tee results/B-2.log
+```
+
+#### C PDF 색인 — 비용 발생 (임베딩, 전체 약 $0.03)
+
+단계는 하나씩, 앞 단계가 끝난 뒤 돌린다.
+
+```bash
+C_STAGE=1 caffeinate -i k6 run scenario-c.js 2>&1 | tee results/C-1.log
+C_STAGE=2 caffeinate -i k6 run scenario-c.js 2>&1 | tee results/C-2.log
+C_STAGE=3 caffeinate -i k6 run scenario-c.js 2>&1 | tee results/C-3.log
+C_STAGE=5 caffeinate -i k6 run scenario-c.js 2>&1 | tee results/C-5.log
+```
+
+**C 2단계가 도는 중에** 다른 터미널에서 판정 2건을 넣어, 색인 중에 판정이 얼마나 밀리는지 잰다.
+
+```bash
+B_CONCURRENCY=1 B_COUNT=2 k6 run scenario-b.js 2>&1 | tee results/C-2-중-B.log
+```
+
+| 단계 | 동시 | 프로젝트 | 올리는 파일 | 최대 시간 | 예상 |
+| --- | ---: | --- | --- | ---: | ---: |
+| 1 | 1 | `indexProjectIds[0]` | 짧은·중간·긴 각 3개 | 30분 | - |
+| 2 | 2 | `indexProjectIds[1]` | 긴 10 → 중간 10 → 짧은 10 | 90분 | 30~40분 |
+| 3 | 3 | `indexProjectIds[2]` | 긴 10개 | 60분 | 약 17분 |
+| 5 | 2 | `indexProjectIds[3]` | 큰 파일 2개 | 30분 | - |
+
+- 색인은 AI worker 안에서 **1개씩** 처리된다. 2·3단계의 "동시 2·3개"는 실제로는 줄을 서는 모습을 보는 것이다.
+- 4단계는 12월 11일에 뺐다. `C_STAGE=4`는 오류로 멈춘다.
+- 중간에 끊겼으면 **남은 파일만** 다시 올린다. 이미 올라간 파일은 빼고 적는다.
+
+  ```bash
+  C_STAGE=2 C_FILES='v01-CTR-B.pdf,v02-SOW-B.pdf' k6 run scenario-c.js
+  # 파일 이름 대신 앞부분(v0, v10)만 적어도 된다
+  ```
+
+#### D 문서 검토 — 비용 발생
+
+**C 1·2단계가 끝난 뒤** 돌린다. (C 2단계 프로젝트의 문서를 쓴다)
+
+```bash
+D_STAGE=1 caffeinate -i k6 run scenario-d.js 2>&1 | tee results/D-1.log           # 기준 3번
+D_STAGE=2 caffeinate -i k6 run scenario-d.js 2>&1 | tee results/D-2.log           # 크기별 4종
+D_STAGE=3 caffeinate -i k6 run scenario-d.js 2>&1 | tee results/D-3.log   # 서로 다른 묶음 동시 2건
+```
+
+#### H 일반 + AI 혼합 — 비용 발생
+
+```bash
+H_COUNT=20 caffeinate -i k6 run scenario-h.js 2>&1 | tee results/H.log     # 일반 20명 + AI 20건, 약 20분
+```
+
+### 2-4. 결과 읽는 법
+
+마지막 요약에서 아래 줄만 보면 된다. 기준을 넘으면 줄 앞에 `✗`가 붙는다.
+
+| 지표 | 뜻 | 기준 |
+| --- | --- | --- |
+| `http_req_duration{scenario:…}` p(95) | 요청 100개 중 95번째로 느린 응답 | 700ms 미만 |
+| `server_errors` | 5xx 비율 | 1% 미만 |
+| `ai_job_seconds{items:le5}` p(95) | 항목 5개 이하 AI 판정 시간 | 60초 미만 |
+| `index_seconds{size:long}` p(95) | 30쪽 PDF 색인 시간 | 3분 미만 |
+| `index_success` | 색인 성공률 | 98% 넘게 |
+| `review_failures` | 문서 검토 실패 수 | 0건 |
+| `page_load_ms{page:…}` | 화면 로딩 시간 (A 화면) | 기준 없음, 기록만 |
+
+- `http_req_failed`는 4xx도 세기 때문에 참고만 한다. 서버 문제는 `server_errors`로 본다.
+- B·C의 "끝났나?" 확인 요청은 `purpose: measure` 태그가 붙어 응답 시간 기준에서 빠진다.
+
+---
+
+## 3. dev에서 돌리기 전에 (체크리스트)
+
+- [ ] `aws login` 다시 (토큰 만료 대비)
+- [ ] Argo CD 자동 동기화 끄기 → 테스트 끝나면 다시 켜기
+- [ ] 노드 밤 자동 종료 시간 미루기
+- [ ] `.env`의 `BASE_URL`·`FRONT_URL`이 dev CloudFront 주소인지
+- [ ] 스모크 통과
+- [ ] B 1단계 뒤 OpenAI 비용 확인
+
+---
+
+## 4. 설정값 모음
+
+| 변수 | 기본값 | 뜻 |
+| --- | --- | --- |
+| `SMOKE` | - | `1`이면 1명·1건으로 짧게 |
+| `LOADTEST_COMPANY_ID` | 첫 번째 회사 | 계정에 회사가 여러 개일 때 고르기 |
+| `TOKEN_REFRESH_SECONDS` | `3000` | 토큰(1시간짜리)을 다시 받는 주기(초) |
+| `A_STAGES` / `E_STAGES` / `G_STAGES` | 설계 단계 | `인원:시간,인원:시간` 형식으로 덮어쓰기 |
+| `G_DURATION` | `30m` | G 유지 시간 |
+| `F_API` | - | `projects`, `orchestration-status`, `change-requests`, `view` 중 하나 |
+| `F_STAGES` | 설계 단계 | 예: `5:3m,10:30s,10:3m,20:30s,20:3m` |
+| `B_CONCURRENCY` / `B_COUNT` | `1` / `25` | 동시 판정 수 / 전체 판정 수 |
+| `B_ANSWER` | 기본 문장 | AI 질문에 보낼 답 |
+| `B_MAX_DURATION` | `15m` | B 최대 시간 |
+| `C_STAGE` | `1` | 1, 2, 3, 5 |
+| `C_VUS` / `C_MAX_DURATION` | 단계 표 | 동시 수 / 최대 시간 덮어쓰기 |
+| `C_FILES` | 전체 | 일부 파일만 올리기 |
+| `D_STAGE` / `D_VUS` | `1` / `1` (3단계는 `2`) | 검토 단계 / 동시 수 |
+| `D_PROJECT_ID` | C 2단계 프로젝트 | D가 쓸 프로젝트 바꾸기 |
+| `H_COUNT` | `20` | H의 AI 판정 수 |
+| `BROWSER_ROUNDS` | `10` | 화면 측정 반복 수 |
+
+---
+
+## 5. 자주 막히는 것
+
+| 증상 | 원인 | 해결 |
+| --- | --- | --- |
+| `stat …/lib/loadtest-ids.json: no such file` | `LOADTEST_IDS`가 상대 경로 | 절대 경로로 (`$PWD/loadtest-ids.json`) |
+| `로그인 또는 회사 선택 실패` | 비밀번호 틀림, 회사 없음, `.env` 안 불러옴 | `set -a; source .env; set +a` 다시 |
+| B·H에서 실행이 404 | 회사 단가표가 없음 | 웹에서 회사 표준 단가표 등록 |
+| `PROJECT_BASELINE_DOCUMENT_NOT_READY` | 색인 끝나기 전에 기준선 지정 | 준비 스크립트가 알아서 기다림. 직접 했다면 READY 뒤에 |
+| 대상 변경 요청이 0건 | AI 결과가 아직 `TARGET_STATUSES` 상태가 아님 | 잠시 뒤 다시, 로컬 가짜 모델은 `waiting`을 추가 |
+| `refresh 실패, 재로그인합니다` 경고 | refresh 쿠키 만료 | 그대로 둬도 됨 (자동으로 다시 로그인) |
+| 오래 걸리는 시나리오가 중간에 멈춤 | 노트북 잠자기 | `caffeinate -i`를 앞에 붙이기 |
+| 화면 측정에서 페이지가 안 뜸 (로컬) | 프론트 패키지 미설치 | 프론트 레포에서 `npm ci` 뒤 `bash scripts/msa-local.sh frontend` |
+| `long-30p-05.pdf`만 항상 색인 실패 | AI 쪽 청킹 버그 (GenAI 파트에 전달) | 성공률 98% 안에 들어오므로 그대로 진행 |
+
+---
+
+## 부록 A. 로컬 compose에서 계정 만들기
+
+로컬은 메일이 안 가므로 명령으로 만든다. `weave-infra` 폴더에서 실행한다.
+
+<details>
+<summary>펼치기</summary>
+
+1. MSA를 띄운다. AI 비용을 안 쓰려면 AI만 가짜 모델로 바꾼다.
 
    ```bash
    bash scripts/msa-local.sh start
+   AI_LLM_PROVIDER=fake AI_EMBED_PROVIDER=fake AI_AGENT_MODE=fixture \
+     docker compose --env-file .env.msa -f compose.local-msa.yaml up -d --no-deps ai-agent ai-worker
    ```
 
-2. `.env.msa`가 실제 모델이면 AI 컨테이너만 가짜 모델 fixture 모드로 바꾼다. 이미 가짜 모델이면 생략한다.
-
-   ```bash
-   AI_LLM_PROVIDER=fake AI_EMBED_PROVIDER=fake AI_AGENT_MODE=fixture docker compose --env-file .env.msa -f compose.local-msa.yaml up -d --no-deps ai-agent ai-worker
-   ```
-
-3. 테스트 계정을 만든다. 이메일 인증번호를 받고, 확인 응답의 `verificationToken`으로 가입한다. 이후 로그인하고 `X-Company-Id` 없이 회사를 만든다.
+2. 가입하고 회사를 만든다. 각 응답에서 나온 값을 다음 명령의 변수에 넣는다.
 
    ```bash
    BASE_URL=http://localhost:8080
    LOADTEST_EMAIL=loadtest@example.com
-   export LOADTEST_PASSWORD='change-me'
+   LOADTEST_PASSWORD='change-me'
 
-   curl -sS -X POST "$BASE_URL/api/v1/auth/email-verifications" \
-     -H 'Content-Type: application/json' \
+   # ① 인증번호 요청 → 로컬 인증번호 확인
+   curl -sS -X POST "$BASE_URL/api/v1/auth/email-verifications" -H 'Content-Type: application/json' \
      -d "{\"name\":\"Load Test\",\"email\":\"$LOADTEST_EMAIL\"}"
-   bash scripts/msa-local.sh code
-   curl -sS -X POST "$BASE_URL/api/v1/auth/email-verifications/confirm" \
-     -H 'Content-Type: application/json' \
+   bash scripts/msa-local.sh code                 # → VERIFICATION_CODE
+
+   # ② 인증 확인                                   # → 응답의 verificationToken을 VERIFICATION_TOKEN에
+   curl -sS -X POST "$BASE_URL/api/v1/auth/email-verifications/confirm" -H 'Content-Type: application/json' \
      -d "{\"email\":\"$LOADTEST_EMAIL\",\"code\":\"$VERIFICATION_CODE\"}"
-   # 위 응답의 verificationToken을 사용한다.
-   curl -sS -X POST "$BASE_URL/api/v1/auth/register" \
-     -H 'Content-Type: application/json' \
+
+   # ③ 가입
+   curl -sS -X POST "$BASE_URL/api/v1/auth/register" -H 'Content-Type: application/json' \
      -d "{\"name\":\"Load Test\",\"email\":\"$LOADTEST_EMAIL\",\"password\":\"$LOADTEST_PASSWORD\",\"verificationToken\":\"$VERIFICATION_TOKEN\"}"
-   # 로그인 응답의 accessToken을 ACCESS_TOKEN에 넣는다.
-   curl -sS -X POST "$BASE_URL/api/v1/auth/login" \
-     -H 'Content-Type: application/json' \
+
+   # ④ 로그인                                     # → 응답의 accessToken을 ACCESS_TOKEN에
+   curl -sS -X POST "$BASE_URL/api/v1/auth/login" -H 'Content-Type: application/json' \
      -d "{\"email\":\"$LOADTEST_EMAIL\",\"password\":\"$LOADTEST_PASSWORD\"}"
-   curl -sS -X POST "$BASE_URL/api/v1/companies" \
-     -H 'Content-Type: application/json' -H "Authorization: Bearer $ACCESS_TOKEN" \
-     -d '{"companyName":"Load Test Company"}'
+
+   # ⑤ 회사 만들기 (이때는 X-Company-Id 없이)
+   curl -sS -X POST "$BASE_URL/api/v1/companies" -H 'Content-Type: application/json' \
+     -H "Authorization: Bearer $ACCESS_TOKEN" -d '{"companyName":"Load Test Company"}'
    ```
 
-4. 회사 단가표를 등록한다. `preview`와 `confirm` 응답값을 다음 요청에 그대로 전달한다. 단가표가 없으면 AI 실행이 시작되지 않는다.
+3. 단가표는 로컬 프론트(`http://localhost:5173`)에서 등록하는 게 가장 쉽다. 명령으로 하려면 미리보기 → 확정 순서로, 미리보기 응답 값을 확정 요청에 그대로 넘긴다.
 
    ```bash
    curl -sS -X POST "$BASE_URL/api/v1/company/rate-card-imports/preview" \
-     -H "Authorization: Bearer $ACCESS_TOKEN" \
-     -F "file=@$RATE_CARD_FILE"
+     -H "Authorization: Bearer $ACCESS_TOKEN" -F "file=@$RATE_CARD_FILE"
    curl -sS -X POST "$BASE_URL/api/v1/company/rate-card-imports/confirm" \
-     -H "Authorization: Bearer $ACCESS_TOKEN" \
-     -F "file=@$RATE_CARD_FILE" \
-     -F "sourceSha256=$SOURCE_SHA256" \
-     -F "normalizedInputHash=$NORMALIZED_INPUT_HASH" \
-     -F "operationId=$OPERATION_ID"
+     -H "Authorization: Bearer $ACCESS_TOKEN" -F "file=@$RATE_CARD_FILE" \
+     -F "sourceSha256=$SOURCE_SHA256" -F "normalizedInputHash=$NORMALIZED_INPUT_HASH" -F "operationId=$OPERATION_ID"
    ```
 
-5. `MONO_DIR` 안의 문서를 준비한 뒤 준비 스크립트를 1회 실행한다. 다시 실행하면 같은 이름의 프로젝트가 새로 생긴다.
+4. 이후는 [1-4](#1-4-env-만들기)부터 같다. 로컬은 가짜 모델이라 AI 결과가 `waiting`에 머물 수 있으므로 `.env`에 `TARGET_STATUSES=waiting,waiting_final_review,completed`로 둔다.
 
-   ```bash
-   k6 run -e BASE_URL=http://localhost:8080 -e LOADTEST_EMAIL="$LOADTEST_EMAIL" -e LOADTEST_PASSWORD="$LOADTEST_PASSWORD" \
-     -e MONO_DIR=/절대경로/모노마켓-문서 -e OUTPUT_IDS=loadtest-ids.json setup/prepare.js
-   ```
+</details>
 
-6. 변경 요청을 몇 개 등록한다. 등록하면 AI 실행이 자동으로 시작된다.
+## 부록 B. 로컬에서 메모리 상한 걸고 돌리기
 
-7. A와 F 스모크를 실행한다. 가짜 모델에서 `waiting`에 머무를 수 있으므로 `TARGET_STATUSES`에 실제 수집 대상 상태를 포함한다.
+로컬 응답 시간은 dev와 달라서 기준으로 못 쓴다. 대신 Pod와 같은 메모리 상한을 걸고 **메모리가 터지지 않는지(OOM)** 만 본다. `weave-infra` 폴더에서 실행한다.
 
-   ```bash
-   k6 run -e BASE_URL=http://localhost:8080 -e LOADTEST_EMAIL="$LOADTEST_EMAIL" -e LOADTEST_PASSWORD="$LOADTEST_PASSWORD" \
-     -e LOADTEST_IDS=loadtest-ids.json -e TARGET_STATUSES=waiting,waiting_final_review,completed -e SMOKE=1 scenario-a.js
-   for F_API in projects orchestration-status change-requests view; do
-     k6 run -e BASE_URL=http://localhost:8080 -e LOADTEST_EMAIL="$LOADTEST_EMAIL" -e LOADTEST_PASSWORD="$LOADTEST_PASSWORD" \
-       -e LOADTEST_IDS=loadtest-ids.json -e F_API="$F_API" -e TARGET_STATUSES=waiting,waiting_final_review,completed -e SMOKE=1 scenario-f.js
-   done
-   ```
-
-8. E와 G를 실행한다.
-
-   ```bash
-   k6 run scenario-e.js
-   G_DURATION=60m k6 run scenario-g.js
-   ```
-
-## 메모리 상한 부하
-
-응답 시간은 로컬 환경의 기준값이 아니므로 `loadtest/compose.limits.yaml`을 겹쳐 띄운 뒤 메모리와 OOM만 확인한다.
+<details>
+<summary>펼치기</summary>
 
 ```bash
+# 상한 걸고 띄우기 (identity·billing 768MB, project·change·ai-agent 1GB, ai-worker 3GB)
 docker compose --env-file .env.msa -f compose.local-msa.yaml -f loadtest/compose.limits.yaml up -d
-A_STAGES='5:2m,10:2m,20:5m' k6 run scenario-a.js
+
+# 다른 터미널에서 A를 짧게
+cd loadtest && A_STAGES='5:2m,10:2m,20:5m' k6 run scenario-a.js
+
+# 메모리 보기
 docker stats
+
+# 끝나면 상한 없이 다시 띄우기
 docker compose --env-file .env.msa -f compose.local-msa.yaml -f loadtest/compose.limits.yaml down
 docker compose --env-file .env.msa -f compose.local-msa.yaml up -d
 ```
 
-끝나면 limits 파일 없이 다시 띄워 정상 로컬 구성으로 복귀한다.
-
-로컬 compose에서 준비 스크립트·A·F 스모크를 확인했다(2026-12-10). dev에서도 `BASE_URL`만 CloudFront 주소로 바꿔 같은 명령을 사용한다. 실행 전 Argo CD 자동 동기화를 끄고, 실행 후 다시 켠다.
-
-공통 threshold는 `http_req_duration p95 < 700ms`, `server_errors < 1%`다. `http_req_failed`는 4xx를 포함하므로 참고 지표로만 본다. `purpose: measure`는 B·C의 완료 대기 조회 전용이다. A의 상태 조회는 변경 요청마다 3초 간격 5회다. F의 쓰기 API는 `F_STAGES='5:3m,10:30s,10:3m,20:30s,20:3m'`처럼 짧은 단계로 실행할 수 있다.
-
-## AI 시나리오 B·C·D·H
-
-실행 전 `LOADTEST_IDS`의 `aiProjectId`와 C 단계별 `indexProjectIds`를 준비한다. C는 `PDF_DIR`의 `manifest.csv`와 PDF를 init에서 읽고, D는 해당 프로젝트의 문서 목록 API에서 버전 ID를 찾는다. `SMOKE=1`은 모든 시나리오를 동시 1·1건으로 줄인다. B·C·D·H는 dev에서 OpenAI 비용이 드므로 1회차에서만 돌린다. B는 1단계 5건 뒤 비용을 확인한다. 로컬은 가짜 모델이라 B가 `waiting`으로 끝날 수 있다.
-
-단계는 한 번에 하나씩 실행한다.
-
-```bash
-# B: 기준 5건, 이후 목표 동시 2건 25건 (질문 답변은 B_ANSWER로 변경)
-k6 run -e B_CONCURRENCY=1 -e B_COUNT=5 scenario-b.js
-k6 run -e B_CONCURRENCY=2 -e B_COUNT=25 scenario-b.js
-
-# C: 설계 단계 1~5 (PDF_DIR는 manifest.csv가 있는 절대 경로)
-PDF_DIR=/Users/mac/Downloads/weave-loadtest-pdfs C_STAGE=1 k6 run scenario-c.js
-PDF_DIR=/Users/mac/Downloads/weave-loadtest-pdfs C_STAGE=2 k6 run scenario-c.js
-PDF_DIR=/Users/mac/Downloads/weave-loadtest-pdfs C_STAGE=3 k6 run scenario-c.js
-PDF_DIR=/Users/mac/Downloads/weave-loadtest-pdfs C_STAGE=5 k6 run scenario-c.js
-
-# C 2단계 도중 다른 터미널에서 B 판정 2건을 하나씩 실행해 색인 중 판정 시간을 잰다.
-B_CONCURRENCY=1 B_COUNT=2 k6 run scenario-b.js
-
-# C: 끊기거나 실패한 파일만 재실행(이미 같은 프로젝트에 올라간 파일은 빼고 넣는다)
-PDF_DIR=/Users/mac/Downloads/weave-loadtest-pdfs C_STAGE=2 C_FILES='v01-CTR-B.pdf,v02-SOW-B.pdf' k6 run scenario-c.js
-# C_FILES는 파일명 또는 접두어(v0, v10)를 쉼표로 지정할 수 있다.
-
-# D는 C 1·2단계를 완료한 뒤 실행한다. 기본 D 프로젝트는 C 2단계 프로젝트이며 D_PROJECT_ID로 덮어쓸 수 있다.
-# D: 기준 3회, 크기별 4종, 서로 다른 조합 동시 2건
-D_STAGE=1 D_COUNT=3 k6 run scenario-d.js
-D_STAGE=2 D_COUNT=4 k6 run scenario-d.js
-D_STAGE=3 D_VUS=2 D_COUNT=2 k6 run scenario-d.js
-
-# H: 일반 20명과 AI 최대 20건, 기본 20분
-H_COUNT=20 k6 run scenario-h.js
-```
-
-C 단계의 구성과 프로젝트 매핑은 다음과 같다. 색인은 worker 안에서 1개씩 처리되므로 2단계의 동시 2개와 3단계의 동시 3개는 실제로 큐에 줄을 서는 형태다.
-
-| 단계 | 동시 VU | 프로젝트 | 올리는 문서 | 최대 시간 | 예상 시간 |
-| --- | ---: | ---: | --- | ---: | ---: |
-| 1 | 1 | `indexProjectIds[0]` | 짧은·중간·긴 각 3개 | 30분 | - |
-| 2 | 2 | `indexProjectIds[1]` | 긴 10개 → 중간 10개 → 짧은 10개 | 90분 | 약 30~40분 |
-| 3 | 3 | `indexProjectIds[2]` | 긴 10개 | 60분 | 약 17분 |
-| 5 | 2 | `indexProjectIds[3]` | 큰 파일 2개 | 30분 | - |
-
-4단계는 12월 11일에 제거했다. `C_STAGE=4`는 오류로 중단된다. 전체 예상 시간은 B 40~60분, C 약 60분, D 25~30분, H 25분이며 단계별 실제 대기 시간과 큐 상태에 따라 달라진다. `C_MAX_DURATION`으로 단계별 최대 시간을 덮어쓸 수 있다. `MONO_DIR=/Users/mac/Downloads/01_모노마켓 2`는 준비 데이터가 필요한 기존 시나리오에서만 사용한다.
+</details>
