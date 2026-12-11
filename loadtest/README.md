@@ -189,7 +189,7 @@ caffeinate -i k6 run scenario-a.js 2>&1 | tee results/1회차-A.log
 | 3 | E 스파이크 | 20분 | |
 | 4 | F 처리량 한계 (API 4개) | 100분 | |
 | 5 | G 지속 부하 | 35분 | |
-| 6 | B 2단계 (동시 2건 25건) | 45분 | 비용을 본 뒤 나머지 판정 |
+| 6 | B 2~4단계 (동시 2건 25건 → 동시 3건 → 동시 5건) | 45분 | 비용을 본 뒤 나머지 판정 |
 | 7 | C 색인 1 → 2 → 3 → 5단계 | 60분 | 2단계 도중 판정 2건 겹치기 |
 | 8 | D 문서 검토 | 30분 | C에서 올린 문서를 쓴다 |
 | 9 | H 혼합 | 25분 | A·B 결과를 본 뒤 |
@@ -208,6 +208,9 @@ caffeinate -i k6 run scenario-a.js 2>&1 | tee results/1회차-A.log
 B_CONCURRENCY=1 B_COUNT=5  caffeinate -i k6 run scenario-b.js 2>&1 | tee results/B-1.log
 # 2단계 (순서 6): 동시 2건씩 25건
 B_CONCURRENCY=2 B_COUNT=25 caffeinate -i k6 run scenario-b.js 2>&1 | tee results/B-2.log
+# 3·4단계 (순서 6에 이어서): 동시 3건, 동시 5건으로 한 번씩 → 어디서 느려지는지
+B_CONCURRENCY=3 B_COUNT=3  caffeinate -i k6 run scenario-b.js 2>&1 | tee results/B-3.log
+B_CONCURRENCY=5 B_COUNT=5  caffeinate -i k6 run scenario-b.js 2>&1 | tee results/B-4.log
 ```
 
 #### A 일반 흐름 + 화면 로딩
