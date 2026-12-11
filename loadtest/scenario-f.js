@@ -29,7 +29,11 @@ const fStages = smokeSettings.enabled ? smokeSettings.stages : stages(__ENV.F_ST
 const plan = stagePlan(fStages, startRate, () => (smokeSettings.enabled ? 0 : 60))
 
 export const options = {
-  thresholds: stageThresholds('throughput', plan),
+  thresholds: {
+    ...stageThresholds('throughput', plan),
+    // 설계: dropped_iterations가 생기면 멈춘다. 정한 속도를 노트북이 못 맞춘 것이라 그 뒤 값은 서버 한계가 아니다
+    dropped_iterations: ['count<1'],
+  },
   scenarios: {
     throughput: {
       executor: 'ramping-arrival-rate',
