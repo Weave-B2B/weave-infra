@@ -1,0 +1,8 @@
+# .env와 그 복사본(.env copy, .env.dev 등)은 비밀번호가 있어 올리지 않는다. 예시 파일만 올린다
+.env*
+!.env.example
+loadtest-ids.json
+*.local.json
+*.summary.json
+*.summary.txt
+results/
