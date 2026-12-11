@@ -55,14 +55,14 @@ def main():
         parser.error("-- 뒤에 k6 명령이 필요하다")
 
     if os.path.exists(args.csv):
-        os.remove(args.csv)  # 지난 실행의 CSV를 읽지 않도록
+        parser.error(f"결과 파일이 이미 존재합니다: {args.csv}")
     k6 = subprocess.Popen(command)
     log(f"시작: 기준 p95 ≤ {args.p95:g}ms, 5xx ≤ {args.error_rate:.0%}, 구간 끝난 뒤 {args.grace}초 기다렸다 판정")
 
     durations, errors = {}, {}        # 구간별 응답 시간, 5xx 여부
     ended_at = {}                     # 구간이 끝난(다른 이름표가 처음 나온) 시각
     judged, order = set(), []
-    current, latest = None, 0
+    current, current_order, latest = None, -1, 0
     stopped_reason = None
     header, buffer, handle = None, "", None
 
@@ -93,14 +93,19 @@ def main():
                 if metric == "dropped_iterations" and float(row[header["metric_value"]]) > 0 and not stopped_reason:
                     stopped_reason = "dropped_iterations 발생 (노트북이 정한 속도를 못 맞춤)"
                     continue
+                if metric == "stage_marker":
+                    label = stage_of(row[header["extra_tags"]])
+                    marker_order = int(float(row[header["metric_value"]]))
+                    if label and marker_order > current_order:
+                        if current and current.startswith("p") and current not in ended_at:
+                            ended_at[current] = latest
+                        current, current_order = label, marker_order
+                    continue
                 if metric not in ("http_req_duration", "server_errors"):
                     continue
                 label = stage_of(row[header["extra_tags"]])
                 if not label:
                     continue
-                if current and label != current and current.startswith("p") and current not in ended_at:
-                    ended_at[current] = latest
-                current = label
                 if not label.startswith("p"):
                     continue
                 if label not in order:
