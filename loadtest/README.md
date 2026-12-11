@@ -10,9 +10,14 @@
 - `lib/status.js`: 오케스트레이션 상태 판정과 완료 대기
 - `setup/prepare.js`: AI 판정 프로젝트와 색인 프로젝트를 만들고 파일을 준비
 - `scenario-a.js`: 설계의 A 일반 흐름
+- `scenario-a-browser.js`: 실제 브라우저 1개로 로그인·프로젝트 목록·변경 요청 목록·상세 화면 로딩 측정
 - `scenario-e.js`: 설계의 E 스파이크
 - `scenario-f.js`: 설계의 F 처리량 한계
 - `scenario-g.js`: 설계의 G 지속 부하
+- `scenario-b.js`: B AI 판정(변경 요청 등록·상태 대기·질문 답변)
+- `scenario-c.js`: C PDF 업로드·색인
+- `scenario-d.js`: D 문서 검토
+- `scenario-h.js`: H 일반 흐름과 AI 판정 혼합
 
 ## 환경 변수
 
@@ -27,6 +32,34 @@ set -a; source loadtest/.env; set +a
 토큰은 1시간 유효하며, k6가 기본적으로 반복(iteration)마다 쿠키를 지우므로 A는 `noCookiesReset`을 켜서 VU의 refresh 쿠키를 유지한다. `TOKEN_REFRESH_SECONDS`로 토큰을 다시 받을 주기를 초 단위로 조정할 수 있고, 기본값은 3000초다. F는 API 하나당 단계 합계가 50분을 넘으면 중단한다.
 
 모든 시나리오는 `SMOKE=1`이면 1명·약 1분의 짧은 실행으로 바뀐다. F는 `F_API=projects|orchestration-status|change-requests|view`로 한 API를 고른다.
+
+## 화면 로딩 측정 (A와 함께 실행)
+
+화면 로딩 측정은 k6 브라우저 모듈(`k6/browser`)로 진짜 브라우저 1개(VU 1)를 사용한다. `BROWSER_ROUNDS` 기본값은 10이고, threshold 없이 `page_load_ms`(태그 `page:projects`, `page:change_requests`, `page:change_request_detail`)와 k6가 자동 수집하는 `browser_web_vital_*` 지표만 기록한다. 실행 전 부하가 없을 때 한 번 먼저 확인한다.
+
+로컬에서는 먼저 프론트를 별도 터미널에서 띄운다.
+
+```bash
+bash scripts/msa-local.sh frontend
+```
+
+그 다음 A 20명 단계에서 다른 터미널로 이 스크립트를 실행한다. `FRONT_URL`은 로컬 Vite 기본값 `http://localhost:5173`, dev에서는 CloudFront 주소로 지정한다.
+
+```bash
+FRONT_URL=http://localhost:5173 BROWSER_ROUNDS=10 \
+  k6 run -e BASE_URL=http://localhost:8080 \
+  -e FRONT_URL=http://localhost:5173 \
+  -e LOADTEST_EMAIL="$LOADTEST_EMAIL" -e LOADTEST_PASSWORD="$LOADTEST_PASSWORD" \
+  -e LOADTEST_IDS=loadtest-ids.json scenario-a-browser.js
+```
+
+별도 터미널에서 일반 흐름 A를 20명 단계로 실행하는 예시는 다음과 같다.
+
+```bash
+A_STAGES='5:5m,10:5m,20:10m' k6 run scenario-a.js
+```
+
+브라우저는 무거우므로 이 측정 스크립트는 항상 1개만 실행한다.
 
 ## 로컬 compose와 dev 실행
 
@@ -131,3 +164,37 @@ docker compose --env-file .env.msa -f compose.local-msa.yaml up -d
 로컬 compose에서 준비 스크립트·A·F 스모크를 확인했다(2026-12-10). dev에서도 `BASE_URL`만 CloudFront 주소로 바꿔 같은 명령을 사용한다. 실행 전 Argo CD 자동 동기화를 끄고, 실행 후 다시 켠다.
 
 공통 threshold는 `http_req_duration p95 < 700ms`, `server_errors < 1%`다. `http_req_failed`는 4xx를 포함하므로 참고 지표로만 본다. `purpose: measure`는 B·C의 완료 대기 조회 전용이다. A의 상태 조회는 변경 요청마다 3초 간격 5회다. F의 쓰기 API는 `F_STAGES='5:3m,10:30s,10:3m,20:30s,20:3m'`처럼 짧은 단계로 실행할 수 있다.
+
+## AI 시나리오 B·C·D·H
+
+실행 전 `LOADTEST_IDS`의 `aiProjectId`와 C 단계별 `indexProjectIds`를 준비한다. C는 `PDF_DIR`의 `manifest.csv`와 PDF를 init에서 읽고, D는 해당 프로젝트의 문서 목록 API에서 버전 ID를 찾는다. `SMOKE=1`은 모든 시나리오를 동시 1·1건으로 줄인다. B·C·D·H는 dev에서 OpenAI 비용이 드므로 1회차에서만 돌린다. B는 1단계 5건 뒤 비용을 확인한다. 로컬은 가짜 모델이라 B가 `waiting`으로 끝날 수 있다.
+
+단계는 한 번에 하나씩 실행한다.
+
+```bash
+# B: 기준 5건, 이후 목표 동시 2건 25건 (질문 답변은 B_ANSWER로 변경)
+k6 run -e B_CONCURRENCY=1 -e B_COUNT=5 scenario-b.js
+k6 run -e B_CONCURRENCY=2 -e B_COUNT=25 scenario-b.js
+
+# C: 설계 단계 1~5 (PDF_DIR는 manifest.csv가 있는 절대 경로)
+PDF_DIR=/Users/mac/Downloads/weave-loadtest-pdfs C_STAGE=1 k6 run scenario-c.js
+PDF_DIR=/Users/mac/Downloads/weave-loadtest-pdfs C_STAGE=2 k6 run scenario-c.js
+PDF_DIR=/Users/mac/Downloads/weave-loadtest-pdfs C_STAGE=3 k6 run scenario-c.js
+PDF_DIR=/Users/mac/Downloads/weave-loadtest-pdfs C_STAGE=4 k6 run scenario-c.js
+PDF_DIR=/Users/mac/Downloads/weave-loadtest-pdfs C_STAGE=5 k6 run scenario-c.js
+
+# C: 끊기거나 실패한 파일만 재실행(이미 같은 프로젝트에 올라간 파일은 빼고 넣는다)
+PDF_DIR=/Users/mac/Downloads/weave-loadtest-pdfs C_STAGE=2 C_FILES='v01-CTR-B.pdf,v02-SOW-B.pdf' k6 run scenario-c.js
+# C_FILES는 파일명 또는 접두어(v0, v10)를 쉼표로 지정할 수 있다.
+
+# D는 C 1·2단계를 완료한 뒤 실행한다. 기본 D 프로젝트는 C 2단계 프로젝트이며 D_PROJECT_ID로 덮어쓸 수 있다.
+# D: 기준 3회, 크기별 4종, 서로 다른 조합 동시 2건
+D_STAGE=1 D_COUNT=3 k6 run scenario-d.js
+D_STAGE=2 D_COUNT=4 k6 run scenario-d.js
+D_STAGE=3 D_VUS=2 D_COUNT=2 k6 run scenario-d.js
+
+# H: 일반 20명과 AI 최대 20건, 기본 20분
+H_COUNT=20 k6 run scenario-h.js
+```
+
+C의 기본 maxDuration은 1단계 30분, 2단계 120분, 3단계 60분, 4단계 60분, 5단계 30분이며 `C_MAX_DURATION`으로 덮어쓸 수 있다. 색인은 worker 안에서 PDF 해석에 전역 잠금이 있어 하나씩 처리되므로 2단계는 로컬 기준 70분 이상 걸릴 수 있다. 예상 시간은 B 40~60분(1단계 15분, 나머지 45분), C 65~85분, D 25~30분, H 25분이다. 단계별로 실제 대기 시간과 큐 상태에 따라 달라진다. C의 큰 파일은 4단계 프로젝트를 재사용한다. `MONO_DIR=/Users/mac/Downloads/01_모노마켓 2`는 준비 데이터가 필요한 기존 시나리오에서만 사용한다.

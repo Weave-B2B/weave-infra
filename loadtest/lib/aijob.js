@@ -1,0 +1,78 @@
+import { aiJobFailures, aiJobHolds, aiJobQuestions, aiJobSeconds } from './config.js'
+import { request, id, wait } from './http.js'
+import { judgeStatus } from './status.js'
+
+export const aiSentences = [
+  '장바구니에서 수량을 바꾸면 합계 금액이 바로 바뀌지 않습니다. 고쳐 주세요.',
+  '상품 후기에 사진을 3장까지 올릴 수 있게 해 주세요.',
+  '관리자 주문 목록을 엑셀로 내려받고 싶습니다.',
+  '쿠폰을 한 주문에 두 장까지 쓸 수 있게 바꿔 주세요.',
+  '모바일에서 결제 버튼이 화면 밖으로 밀려 보이지 않습니다.',
+  '검색 결과에 브랜드 필터를 추가하고, 영어 페이지도 같이 만들어 주세요.',
+  '주문 상세에서 배송 상태를 실시간으로 보여 주세요.',
+  '결제 수단에 간편결제를 하나 더 붙여 주세요.',
+]
+
+function operationId() {
+  return crypto.randomUUID()
+}
+
+function itemTag(items) {
+  return items > 5 ? 'gt5' : 'le5'
+}
+
+export function runAiJob(projectId, changeRequestId, token, label = 'AI') {
+  let started = Date.now()
+  let readySince = null
+  let notFoundSince = null
+  let questions = 0
+  let items = 0
+  while (Date.now() - started < 15 * 60 * 1000) {
+    const statusResponse = request('GET', `/api/v1/projects/${id(projectId)}/change-requests/${id(changeRequestId)}/orchestrations/status`, token, undefined, { expected: [200, 404], tags: { purpose: 'measure', kind: 'measure' } })
+    if (statusResponse.status === 404) {
+      if (!notFoundSince) notFoundSince = Date.now()
+      if (Date.now() - notFoundSince > 30 * 1000) return fail(label, changeRequestId, items, questions, '상태 조회 404가 30초 초과')
+      wait(3)
+      continue
+    }
+    notFoundSince = null
+    const view = statusResponse.json()
+    items = Array.isArray(view.items) ? view.items.length : items
+    if (view.status === 'ready' && !readySince) readySince = Date.now()
+    const result = judgeStatus(view.status, readySince)
+    if (result === 'question') {
+      const question = Array.isArray(view.questions) ? view.questions[0] : null
+      if (!question?.question_id) return fail(label, changeRequestId, items, questions, '질문 ID 없음')
+      questions += 1
+      aiJobQuestions.add(1)
+      const answerBody = { expectedStateRevision: view.stateRevision, operationId: operationId(), questionId: question.question_id, answer: __ENV.B_ANSWER || '모르겠습니다, 일반적인 기준으로 진행해 주세요', disposition: 'provided' }
+      const answer = request('POST', `/api/v1/projects/${id(projectId)}/change-requests/${id(changeRequestId)}/orchestrations/answers`, token, answerBody, { tags: { kind: 'user' } })
+      if (answer.status < 200 || answer.status >= 300) return fail(label, changeRequestId, items, questions, `답변 실패 ${answer.status}`)
+      started = Date.now()
+      readySince = null
+      continue
+    }
+    if (result === 'hold') {
+      aiJobHolds.add(1)
+      return logResult(label, changeRequestId, started, items, questions, 'hold')
+    }
+    if (result === 'done') {
+      aiJobSeconds.add(Date.now() - started, { items: itemTag(items) })
+      return logResult(label, changeRequestId, started, items, questions, 'completed')
+    }
+    if (result === 'failed') return fail(label, changeRequestId, items, questions, '실패 상태')
+    wait(3)
+  }
+  return fail(label, changeRequestId, items, questions, 'timeout')
+}
+
+function logResult(label, changeRequestId, started, items, questions, result) {
+  console.log(`${label} ${String(changeRequestId).slice(0, 8)} ${((Date.now() - started) / 1000).toFixed(1)}s ${result} items=${items} questions=${questions}`)
+  return result
+}
+
+function fail(label, changeRequestId, items, questions, reason) {
+  aiJobFailures.add(1)
+  console.log(`${label} ${String(changeRequestId).slice(0, 8)} failed ${reason} items=${items} questions=${questions}`)
+  return 'failed'
+}

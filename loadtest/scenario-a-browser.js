@@ -1,0 +1,88 @@
+import { browser } from 'k6/browser'
+import { Counter, Trend } from 'k6/metrics'
+
+import { BASE_URL, EMAIL, PASSWORD, ids } from './lib/config.js'
+import { collectTargets } from './lib/targets.js'
+import { login, tokenFor } from './lib/http.js'
+
+const FRONT_URL = (__ENV.FRONT_URL || 'http://localhost:5173').replace(/\/$/, '')
+const BROWSER_ROUNDS = Number(__ENV.BROWSER_ROUNDS || 10)
+const pageLoadMs = new Trend('page_load_ms', true)
+const browserFailures = new Counter('browser_failures')
+
+export const options = {
+  scenarios: {
+    browser: {
+      executor: 'shared-iterations',
+      vus: 1,
+      iterations: BROWSER_ROUNDS,
+      options: { browser: { type: 'chromium' } },
+    },
+  },
+  thresholds: {
+    browser_failures: ['count<1'],
+    // 합격 기준이 아니라 화면별로 보이게 하려는 것
+    'page_load_ms{page:projects}': ['max>=0'],
+    'page_load_ms{page:change_requests}': ['max>=0'],
+    'page_load_ms{page:change_request_detail}': ['max>=0'],
+  },
+  summaryTrendStats: ['avg', 'min', 'med', 'max', 'p(90)', 'p(95)'],
+}
+
+export function setup() {
+  const session = {}
+  const token = tokenFor(session)
+  const targets = collectTargets(token, ids.aiProjectId)
+  if (!targets.changeRequestIds.length) throw new Error('브라우저 시나리오에 사용할 변경 요청 대상이 없습니다.')
+  return { ...ids, changeRequestId: targets.changeRequestIds[0] }
+}
+
+async function openAndMeasure(page, url, selector, tag) {
+  const started = Date.now()
+  await page.goto(url)
+  await page.locator(selector).first().waitFor({ state: 'visible' })
+  const elapsed = Date.now() - started
+  pageLoadMs.add(elapsed, { page: tag })
+  return elapsed
+}
+
+export default async function (targets) {
+  let page
+  let projectsMs
+  let changeRequestsMs
+  let changeRequestDetailMs
+  try {
+    page = await browser.newPage()
+
+    await page.goto(`${FRONT_URL}/#/login`)
+    await page.locator('input[name="email"]').fill(EMAIL)
+    await page.locator('input[name="password"]').fill(PASSWORD)
+    const projectsStarted = Date.now()
+    await page.locator('button.wv-primary[type="submit"]').click()
+
+    await page.locator('section[aria-label="프로젝트 목록"] tbody tr').first().waitFor({ state: 'visible' })
+    projectsMs = Date.now() - projectsStarted
+    pageLoadMs.add(projectsMs, { page: 'projects' })
+
+    changeRequestsMs = await openAndMeasure(
+      page,
+      `${FRONT_URL}/#/requests`,
+      '.wv-pd-cards .wv-pd-card',
+      'change_requests',
+    )
+    changeRequestDetailMs = await openAndMeasure(
+      page,
+      `${FRONT_URL}/#/ai-task-judgment?project=${encodeURIComponent(targets.aiProjectId)}&request=${encodeURIComponent(targets.changeRequestId)}`,
+      'main.wv-aitask-ws__center h1',
+      'change_request_detail',
+    )
+  } catch (error) {
+    browserFailures.add(1)
+    console.error(`브라우저 반복 실패: ${error && error.stack ? error.stack : error}`)
+  } finally {
+    console.log(
+      `BROWSER round=${__ITER + 1} projects=${projectsMs ?? '-'} change_requests=${changeRequestsMs ?? '-'} change_request_detail=${changeRequestDetailMs ?? '-'}`,
+    )
+    if (page) await page.close()
+  }
+}

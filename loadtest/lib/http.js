@@ -30,13 +30,15 @@ export function login() {
 }
 export function auth(session) { return { Authorization: `Bearer ${session.token}`, 'X-Company-Id': session.companyId, 'Content-Type': 'application/json' } }
 export function request(method, path, session, body, extra = {}) {
+  const { expected, ...httpExtra } = extra
   const payload = body === undefined ? null : JSON.stringify(body)
   const name = `${method} ${pathPattern(path)}`
-  const tags = { ...(extra.tags || {}), name }
-  const params = { ...extra, tags, headers: { ...auth(session), ...(extra.headers || {}) } }
+  const tags = { ...(httpExtra.tags || {}), name }
+  const params = { ...httpExtra, tags, headers: { ...auth(session), ...(httpExtra.headers || {}) } }
   const r = http.request(method, `${BASE_URL}${path}`, payload, params)
-  serverErrors.add(r.status >= 500, { ...scenarioTags(extra), ...tags })
-  const ok = check(r, { [name]: x => x.status >= 200 && x.status < 300 })
+  serverErrors.add(r.status >= 500, { ...scenarioTags(httpExtra), ...tags })
+  const accepted = Array.isArray(expected) ? expected : null
+  const ok = check(r, { [name]: x => accepted ? accepted.includes(x.status) : (x.status >= 200 && x.status < 300) })
   if (!ok && smoke()) console.warn(`${name} ${r.status}: ${String(r.body).slice(0, 200)}`)
   return r
 }
