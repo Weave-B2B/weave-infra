@@ -22,6 +22,7 @@ const aStages = smokeSettings.enabled ? smokeSettings.stages : stages(__ENV.A_ST
 const plan = stagePlan(aStages, startVUs, target => (smokeSettings.enabled ? 0 : target === 20 ? 120 : 60))
 
 export const options = {
+  setupTimeout: '10m',
   noCookiesReset: true,
   thresholds: stageThresholds('general', plan),
   scenarios: {
@@ -41,7 +42,7 @@ export function setup() {
   const state = {}
   const token = tokenFor(state)
   const targets = collectTargets(token, ids.aiProjectId)
-  if (!targets.changeRequestIds.length) console.warn('완료된 변경 요청이 없어 A의 관련 조회를 건너뜁니다.')
+  if (!targets.changeRequestIds.length) throw new Error('A에 필요한 완료된 변경 요청이 없습니다.')
   return { ...ids, ...targets }
 }
 

@@ -45,7 +45,8 @@ function runReview(data, token, versions) {
     log('', `CREATE_FAILED_${created.status}`)
     return
   }
-  const reviewId = created.json('documentReviewId')
+  let reviewId
+  try { reviewId = created.json('documentReviewId') } catch (_) { log('', 'CREATE_INVALID_JSON') }
   if (!reviewId) {
     reviewFailures.add(1)
     log('', 'CREATE_FAILED_NO_ID')
@@ -54,7 +55,14 @@ function runReview(data, token, versions) {
   let status = 'QUEUED'
   while (Date.now() - started < 15 * 60 * 1000 && status === 'QUEUED') {
     const response = request('GET', `/api/v1/projects/${id(data.projectId)}/document-reviews/${id(reviewId)}`, token, undefined, { tags: { purpose: 'measure' } })
-    status = String(response.json('status') || '').toUpperCase()
+    try {
+      if (response.status !== 200) throw new Error(`HTTP_${response.status}`)
+      status = String(response.json('status') || '').toUpperCase()
+    } catch (error) {
+      reviewFailures.add(1)
+      log(reviewId, `STATUS_FAILED_${error.message}`)
+      return
+    }
     if (status === 'QUEUED') wait(3)
   }
   if (status === 'QUEUED') status = 'TIMEOUT'

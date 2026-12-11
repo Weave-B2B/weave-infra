@@ -34,7 +34,8 @@ export default function (data) {
   const text = aiSentences[exec.scenario.iterationInTest % aiSentences.length]
   const response = createChangeRequest(data.projectId, token, text)
   check(response, { 'change request created': result => result.status >= 200 && result.status < 300 })
-  const changeRequestId = response.json('changeRequestId')
+  let changeRequestId
+  try { if (response.status >= 200 && response.status < 300) changeRequestId = response.json('changeRequestId') } catch (_) { console.error('B 변경 요청 응답이 JSON이 아님') }
   // 저장 대조용: 테스트 뒤 verify/storage.js가 이 줄로 만든 변경 요청이 DB에 정확히 한 번 있는지 본다
   if (changeRequestId) console.log(`CREATED cr ${data.projectId} ${changeRequestId}`)
   if (changeRequestId) runAiJob(data.projectId, changeRequestId, token, 'B')

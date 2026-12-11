@@ -11,6 +11,7 @@ const pageLoadMs = new Trend('page_load_ms', true)
 const browserFailures = new Counter('browser_failures')
 
 export const options = {
+  setupTimeout: '10m',
   scenarios: {
     browser: {
       executor: 'shared-iterations',
