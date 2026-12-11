@@ -319,12 +319,12 @@ H_COUNT=20 caffeinate -i k6 run --out csv=results/H.csv scenario-h.js 2>&1 | tee
 
 | 지표 | 뜻 | 기준 |
 | --- | --- | --- |
-| `http_req_duration{scenario:…}` p(95) | 요청 100개 중 95번째로 느린 응답. A·E·F는 `stage:p3_20`처럼 유지 구간마다 따로 | 700ms 미만 (E는 기록만) |
-| `server_errors` | 5xx 비율 | 1% 미만 |
-| `ai_job_seconds{items:le5}` p(95) | 항목 5개 이하 AI 판정 1회 시간. 완료뿐 아니라 질문·보류에서 끝난 1회도 들어간다 (`end:done/question/hold`) | 60초 미만 |
+| `http_req_duration{scenario:…}` p(95) | 요청 100개 중 95번째로 느린 응답. A·E·F는 `stage:p3_20`처럼 유지 구간마다 따로 | 700ms 이하 (E는 기록만) |
+| `server_errors` | 5xx 비율 | 1% 이하 |
+| `ai_job_seconds{items:le5}` p(95) | 항목 5개 이하 AI 판정 1회 시간. 완료뿐 아니라 질문·보류에서 끝난 1회도 들어간다 (`end:done/question/hold`) | 60초 이하 |
 | `ai_job_failures` | AI 판정 실패 수 (등록 실패, error, 시간 초과, 상태 조회 오류) | 0건 |
-| `index_seconds{size:long}` p(95) | 30쪽 PDF 색인 시간 | 3분 미만 |
-| `index_success` | 색인 성공률 (문서 등록까지 성공해 큐에 들어간 것만 분모) | 98% 넘게 |
+| `index_seconds{size:long}` p(95) | 30쪽 PDF 색인 시간 | 3분 이하 |
+| `index_success` | 색인 성공률 (문서 등록까지 성공해 큐에 들어간 것만 분모) | 98% 이상 |
 | `upload_failures` | 큐에 들어가기 전 실패 (업로드 주소·S3·업로드 완료·문서 등록) | 0건 |
 | `review_failures` | 문서 검토 실패 수 | 0건 |
 | `page_load_ms{page:…}` | 화면 로딩 시간 (A 화면) | 기준 없음, 기록만 |

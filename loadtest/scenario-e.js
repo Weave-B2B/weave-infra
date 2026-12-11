@@ -19,8 +19,8 @@ export const options = {
   noCookiesReset: true,
   thresholds: {
     // 합격 기준은 설계대로 5xx 1% 이하만. 단계별 p95는 비교용으로 찍기만 한다.
-    'server_errors{scenario:spike}': ['rate<0.01'],
-    ...stageThresholds('spike', plan, 'p(95)>=0', 'rate<0.01'),
+    'server_errors{scenario:spike}': ['rate<=0.01'],
+    ...stageThresholds('spike', plan, 'p(95)>=0', 'rate<=0.01'),
   },
   scenarios: {
     spike: {

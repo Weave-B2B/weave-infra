@@ -31,7 +31,7 @@ export function stagePlan(stages, start, warmupSeconds = () => 0) {
 }
 
 // 유지 구간마다 기준을 건다. 그래야 k6 요약에 단계별 p95·5xx 비율이 따로 찍히고, 어느 단계에서 깨졌는지 ✗로 보인다.
-export function stageThresholds(scenario, plan, durationRule = 'p(95)<700', errorRule = 'rate<0.01') {
+export function stageThresholds(scenario, plan, durationRule = 'p(95)<=700', errorRule = 'rate<=0.01') {
   const result = {}
   for (const { label } of plan) {
     if (label === 'ramp' || label === 'warmup') continue
