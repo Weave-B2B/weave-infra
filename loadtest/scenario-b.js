@@ -35,6 +35,8 @@ export default function (data) {
   const response = createChangeRequest(data.projectId, token, text)
   check(response, { 'change request created': result => result.status >= 200 && result.status < 300 })
   const changeRequestId = response.json('changeRequestId')
+  // 저장 대조용: 테스트 뒤 verify/storage.js가 이 줄로 만든 변경 요청이 DB에 정확히 한 번 있는지 본다
+  if (changeRequestId) console.log(`CREATED cr ${data.projectId} ${changeRequestId}`)
   if (changeRequestId) runAiJob(data.projectId, changeRequestId, token, 'B')
     else fail('B', '--------', 0, 0, `변경 요청 등록 실패 ${response.status}`)
 }

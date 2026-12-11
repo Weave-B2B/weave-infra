@@ -82,6 +82,8 @@ function uploadRow(row, projectId, token) {
   const document = request('POST', `/api/v1/projects/${id(projectId)}/documents`, token, documentBody, { tags: { kind: 'user' } })
   if (fail(row.file, document, 'document', started, size)) return
   const documentId = document.json('documentId')
+  // 저장 대조용: 테스트 뒤 verify/storage.js가 이 줄로 만든 문서가 DB에 정확히 한 번 있는지 본다
+  console.log(`CREATED doc ${projectId} ${documentId}`)
   const versionId = document.json('documentVersionId')
   const processingStarted = Date.now()
   let status = ''

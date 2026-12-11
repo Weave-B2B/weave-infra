@@ -47,6 +47,8 @@ export default function (data) {
     const text = aiSentences[exec.scenario.iterationInTest % aiSentences.length]
     const response = createChangeRequest(data.aiProjectId, token, text)
     const changeRequestId = response.json('changeRequestId')
+    // 저장 대조용: 테스트 뒤 verify/storage.js가 이 줄로 만든 변경 요청이 DB에 정확히 한 번 있는지 본다
+    if (changeRequestId) console.log(`CREATED cr ${data.aiProjectId} ${changeRequestId}`)
     if (changeRequestId) runAiJob(data.aiProjectId, changeRequestId, token, 'H')
     else fail('H', '--------', 0, 0, `변경 요청 등록 실패 ${response.status}`)
     const lastRound = exec.scenario.iterationInTest >= H_COUNT - AI_VUS
