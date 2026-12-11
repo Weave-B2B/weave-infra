@@ -39,7 +39,7 @@ export const options = {
       executor: 'ramping-arrival-rate',
       startRate,
       timeUnit: '1s',
-      preAllocatedVUs: smokeSettings.enabled ? smokeSettings.preAllocatedVUs : 10,
+      preAllocatedVUs: smokeSettings.enabled ? smokeSettings.preAllocatedVUs : 50,
       maxVUs: smokeSettings.enabled ? smokeSettings.maxVUs : 300,
       stages: fStages,
     },
