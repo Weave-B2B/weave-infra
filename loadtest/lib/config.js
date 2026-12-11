@@ -9,6 +9,8 @@ import { Counter, Trend } from 'k6/metrics'
 export const PURPOSE = 'measure'
 export const serverErrors = new Rate('server_errors')
 export const aiJobSeconds = new Trend('ai_job_seconds', true)
+export const aiInitialJobSeconds = new Trend('ai_initial_job_seconds', true)
+export const aiFollowupSeconds = new Trend('ai_followup_seconds', true)
 export const aiJobQuestions = new Counter('ai_job_questions')
 export const aiJobHolds = new Counter('ai_job_holds')
 export const aiJobFailures = new Counter('ai_job_failures')
@@ -28,7 +30,8 @@ export const thresholds = {
 export const aiThresholds = {
   'http_req_duration{scenario:ai,kind:user}': ['p(95)<=700'],
   'server_errors{scenario:ai}': ['rate<=0.01'],
-  'ai_job_seconds{items:le5}': ['p(95)<=60000'],
+  // B-1 초회 관측 후, B-2 실행 전에 사용자 결정으로 120초 잠정 적용. 기존 60초 결과는 보존한다.
+  'ai_initial_job_seconds{items:le5}': ['p(95)<=120000'],
   // 설계 B·H 합격 기준 "실패 없음": 등록 실패, error 상태, 시간 초과, 상태 조회 오류를 모두 센다
   'ai_job_failures': ['count<1'],
 }

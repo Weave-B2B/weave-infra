@@ -51,8 +51,33 @@ export default async function (targets) {
   let projectsMs
   let changeRequestsMs
   let changeRequestDetailMs
+  const failedRequests = []
+  const isIgnoredRequest = url => url.includes('/favicon.ico') || url.startsWith('https://accounts.google.com/gsi/')
+  const isExpectedResponse = (url, status) => status === 401 && url.endsWith('/api/v1/auth/refresh')
   try {
     page = await browser.newPage()
+
+    page.on('requestfailed', request => {
+      if (isIgnoredRequest(request.url())) return
+      failedRequests.push({
+        type: 'network-failed',
+        method: request.method(),
+        url: request.url(),
+        error: request.failure()?.errorText || 'unknown',
+      })
+    })
+    page.on('response', response => {
+      if (isIgnoredRequest(response.url())) return
+      if (isExpectedResponse(response.url(), response.status())) return
+      if (response.status() >= 400) {
+        failedRequests.push({
+          type: 'http-error',
+          method: response.request().method(),
+          url: response.url(),
+          status: response.status(),
+        })
+      }
+    })
 
     await page.goto(`${FRONT_URL}/#/login`)
     await page.locator('input[name="email"]').fill(EMAIL)
@@ -83,6 +108,9 @@ export default async function (targets) {
     console.log(
       `BROWSER round=${__ITER + 1} projects=${projectsMs ?? '-'} change_requests=${changeRequestsMs ?? '-'} change_request_detail=${changeRequestDetailMs ?? '-'}`,
     )
+    if (failedRequests.length) {
+      console.warn(`BROWSER_FAILED_REQUESTS ${JSON.stringify(failedRequests)}`)
+    }
     if (page) await page.close()
   }
 }
