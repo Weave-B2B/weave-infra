@@ -38,13 +38,23 @@ export function setup() {
   return { ...ids, changeRequestId: targets.changeRequestIds[0] }
 }
 
-async function openAndMeasure(page, url, selector, tag) {
+async function openAndMeasure(page, url, selector, tag, waitForReady) {
   const started = Date.now()
   await page.goto(url)
   await page.locator(selector).first().waitFor({ state: 'visible' })
+  if (waitForReady) await waitForReady(page)
   const elapsed = Date.now() - started
   pageLoadMs.add(elapsed, { page: tag })
   return elapsed
+}
+
+async function waitForRequestDetail(page) {
+  // h1은 화면 골격만 표시돼도 보일 수 있다. 상세 API가 채운 요청 원문이 렌더링될 때까지 기다린다.
+  await page.waitForFunction(() => {
+    const original = document.querySelector('.wv-aitask-ws__source-box > p')
+    const text = original?.textContent?.trim() || ''
+    return text.length > 0 && text !== '원문을 불러오는 중이거나 등록된 원문이 없습니다.'
+  })
 }
 
 export default async function (targets) {
@@ -101,6 +111,7 @@ export default async function (targets) {
       `${FRONT_URL}/#/ai-task-judgment?project=${encodeURIComponent(targets.aiProjectId)}&request=${encodeURIComponent(targets.changeRequestId)}`,
       'main.wv-aitask-ws__center h1',
       'change_request_detail',
+      waitForRequestDetail,
     )
   } catch (error) {
     browserFailures.add(1)
