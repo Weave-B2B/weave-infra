@@ -224,13 +224,6 @@ metadata:
     # 8081은 NetworkPolicy로 막혀 있어 앱 포트의 /readyz를 쓴다
     alb.ingress.kubernetes.io/healthcheck-path: /readyz
     alb.ingress.kubernetes.io/target-group-attributes: deregistration_delay.timeout_seconds=30
-    # 카나리 배포(#124): 아래 경로 3개는 port 이름 use-annotation으로 이 actions annotation의 가중치대로 두 Service에 나눠 보낸다
-    #   평소에는 stable(project-service) 100. 배포 중에는 Argo Rollouts 컨트롤러가 Weight를 20 → 50 → 100으로 바꾸고, 끝나면 stable 100으로 되돌린다
-    #   여기 값은 처음 적용할 때의 시작값이다. 컨트롤러가 바꾼 값은 Argo CD가 비교하지 않는다 (argocd/applications.yaml의 ignoreDifferences)
-    #   형식은 컨트롤러가 쓰는 것과 같게 맞췄다. ServicePort는 Service의 port 번호(8080)
-    #   project-service-priority(margin-preview 하나)는 그대로 stable Service로만 간다
-    alb.ingress.kubernetes.io/actions.project-service: >-
-      {"Type":"forward","ForwardConfig":{"TargetGroups":[{"ServiceName":"project-service-canary","ServicePort":"8080","Weight":0},{"ServiceName":"project-service","ServicePort":"8080","Weight":100}]}}
 spec:
   ingressClassName: alb
   rules:
@@ -243,21 +236,21 @@ spec:
               service:
                 name: project-service
                 port:
-                  name: use-annotation
+                  name: http
           - path: /api/v1/job-roles*
             pathType: ImplementationSpecific
             backend:
               service:
                 name: project-service
                 port:
-                  name: use-annotation
+                  name: http
           - path: /api/v1/company/rate-card*
             pathType: ImplementationSpecific
             backend:
               service:
                 name: project-service
                 port:
-                  name: use-annotation
+                  name: http
 ---
 apiVersion: networking.k8s.io/v1
 kind: Ingress
