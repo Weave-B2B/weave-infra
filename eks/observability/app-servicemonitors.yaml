@@ -76,10 +76,14 @@ spec:
       interval: 30s
       scrapeTimeout: 10s
       relabelings:
+        # project-service는 카나리 배포(Argo Rollouts, #124)라 수집 전용 Service(project-service-metrics)로 수집한다
+        #   project-service·project-service-canary는 컨트롤러가 selector를 stable·canary로 좁혀, 배포 중 canary Pod가 빠지기 때문이다
+        #   project-service Service의 metrics 포트는 여기서 빼야 stable Pod가 두 번 수집되지 않는다
         - sourceLabels: [__meta_kubernetes_service_name]
-          regex: (identity|project|billing|change)-service
+          regex: (identity|billing|change)-service|project-service-metrics
           action: keep
-        - sourceLabels: [__meta_kubernetes_service_name]
+        # application은 Pod 라벨(app.kubernetes.io/name)에서 가져온다. Service 이름이 project-service-metrics여도 project-service가 된다
+        - sourceLabels: [__meta_kubernetes_pod_label_app_kubernetes_io_name]
           targetLabel: application
         - targetLabel: environment
           replacement: dev

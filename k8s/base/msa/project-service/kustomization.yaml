@@ -14,6 +14,7 @@ resources:
   - rollout.yaml
   - service.yaml
   - service-canary.yaml
+  - service-metrics.yaml
   - analysis-template.yaml
   - hpa.yaml
   - pdb.yaml
