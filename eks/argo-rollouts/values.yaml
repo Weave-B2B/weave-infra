@@ -1,0 +1,48 @@
+# Argo Rollouts Helm 값 (차트 argo-rollouts 2.43.12, Argo Rollouts v1.10.2)
+# 설치 위치: argo-rollouts 네임스페이스 (클러스터 전체의 Rollout·AnalysisRun을 본다)
+# 버전: 2026-12-12 기준 최신은 2.44.0(v1.11.0, 12/12)이나, 배포 후 한 달이 지난 2.43.12(11/09)로 고정한다
+#   helm upgrade --install argo-rollouts argo/argo-rollouts -n argo-rollouts --create-namespace --version 2.43.12 -f eks/argo-rollouts/values.yaml
+#
+# 하는 일: Deployment 대신 Rollout 리소스로 카나리 배포를 한다
+#   ALB(AWS Load Balancer Controller)의 가중치 라우팅으로 트래픽 일부만 새 버전에 보내고,
+#   AnalysisTemplate(Prometheus 쿼리)로 5xx 비율을 보고 승격하거나 자동으로 중단한다
+#   지금은 dev project-service에만 쓴다 (k8s/base/msa/project-service/rollout.yaml)
+# IAM: 필요 없다. 가중치는 Ingress annotation으로만 바꾸고 AWS API는 부르지 않는다 (target group 확인 옵션 --aws-verify-target-group을 켜지 않음)
+# 화면: 클러스터에 대시보드를 띄우지 않는다. 로컬에서 kubectl argo rollouts dashboard로 본다 (플러그인 설치는 README)
+#
+# 지우기: helm uninstall argo-rollouts -n argo-rollouts
+#   CRD는 keepCRDs(기본 true)라 남는다. Rollout이 남아 있으면 먼저 Deployment로 되돌린 뒤 지운다
+
+controller:
+  # dev라 1개로 충분하다. 컨트롤러가 잠시 멈춰도 이미 떠 있는 Pod와 트래픽 가중치는 그대로다
+  replicas: 1
+  # 일반 노드(t3.medium 2대)는 메모리 여유가 거의 없어(2026-12-12 확인: 75%, 97%) AI 노드에 띄운다
+  # 카나리 Pod가 일반 노드의 남은 자리를 쓸 수 있게 하려는 것이다
+  nodeSelector:
+    weave.io/role: ai
+  tolerations:
+    - key: weave.io/role
+      operator: Equal
+      value: ai
+      effect: NoSchedule
+  resources:
+    requests:
+      cpu: 50m
+      memory: 64Mi
+    limits:
+      memory: 256Mi
+  # Prometheus가 컨트롤러 지표(rollout 상태, analysis 결과)를 수집한다. kube-prometheus-stack의 ServiceMonitor 선택 라벨이 필요하다
+  metrics:
+    enabled: true
+    serviceMonitor:
+      enabled: true
+      additionalLabels:
+        release: weave-monitoring
+
+dashboard:
+  enabled: false
+
+notifications:
+  # 알림은 아직 쓰지 않는다 (Grafana 알림으로 대신한다)
+  secret:
+    create: false

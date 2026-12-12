@@ -6,8 +6,8 @@ metadata:
   name: project-service
 spec:
   scaleTargetRef:
-    apiVersion: apps/v1
-    kind: Deployment
+    apiVersion: argoproj.io/v1alpha1
+    kind: Rollout # rollout.yaml (카나리 배포, #124)
     name: project-service
   minReplicas: 1
   # 지금은 1로 고정한다. JVM 기동 중 CPU가 requests(100m)의 수십 배로 튀어 HPA가 바로 2개로 늘리는데,

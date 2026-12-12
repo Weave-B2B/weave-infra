@@ -1,19 +1,48 @@
-# base/backend/deployment.yaml과 같은 구조. 다른 점: 이름·라벨, 리소스(서비스 하나만 담으므로 줄였다)
-apiVersion: apps/v1
-kind: Deployment
+# project-service는 Deployment 대신 Argo Rollouts의 Rollout으로 카나리 배포한다 (#124, 2026-12-12)
+#   Pod 템플릿은 다른 서비스의 deployment.yaml과 같다. 다른 점은 strategy뿐이다
+#   컨트롤러 설치: eks/argo-rollouts/values.yaml
+#
+# 배포 흐름 (새 이미지 태그가 Git에 들어오면)
+#   1) 새 버전 Pod 1개(canary)를 기존 Pod(stable) 옆에 더 띄운다. 기존 Pod를 먼저 내리지 않으므로 배포 중 끊김이 없다
+#      그래서 노드에 Pod 하나(요청 메모리 640Mi)가 더 들어갈 자리가 있어야 한다. 자리가 없으면 canary가 Pending에 머문다
+#   2) ALB 가중치로 요청의 20% → 50%를 canary에 보낸다 (overlays/dev/msa/ingress.yaml의 actions annotation을 컨트롤러가 바꾼다)
+#   3) 그동안 analysis-template.yaml이 canary Pod의 5xx 비율을 본다. 기준을 넘으면 자동 중단(Abort)하고 가중치를 stable 100%로 되돌린다
+#   4) 통과하면 100%로 승격하고 30초 뒤(scaleDownDelaySeconds 기본값) 이전 Pod를 내린다
+#
+# 상태 보기·수동 조작 (로컬 플러그인 kubectl-argo-rollouts)
+#   kubectl argo rollouts get rollout project-service -n weave-dev-msa --watch
+#   kubectl argo rollouts promote project-service -n weave-dev-msa   # 일시정지 단계를 건너뛴다
+#   kubectl argo rollouts abort project-service -n weave-dev-msa     # 수동 중단
+apiVersion: argoproj.io/v1alpha1
+kind: Rollout
 metadata:
   name: project-service
 spec:
-  # replicas는 HPA가 정한다. 여기에 적으면 apply할 때마다 HPA 값을 덮어쓴다
+  # replicas는 HPA가 정한다 (hpa.yaml의 scaleTargetRef가 이 Rollout을 가리킨다)
   revisionHistoryLimit: 5
   strategy:
-    type: RollingUpdate
-    # 기존 Pod를 먼저 내리고 새 Pod를 띄운다. 노드(t3.medium 3대) 메모리 여유가 없어 새 Pod를 하나 더 띄우는 방식(maxSurge 1)은
-    # 서비스 4개가 동시에 배포될 때 Pending에 걸린다 (2026-12-02 확인). 배포 때마다 서비스별로 잠깐(기동 1~2분) 끊긴다
-    # 노드 여유가 생기면 maxSurge: 1, maxUnavailable: 0으로 되돌린다
-    rollingUpdate:
-      maxSurge: 0
-      maxUnavailable: 1
+    canary:
+      # stable은 기존 Service 이름을 그대로 쓴다. Ingress·다른 서비스·ai-agent가 부르는 주소(project-service:8080)가 바뀌지 않는다
+      # 컨트롤러가 두 Service의 selector에 rollouts-pod-template-hash를 붙여 stable·canary Pod를 나눈다
+      stableService: project-service
+      canaryService: project-service-canary
+      trafficRouting:
+        alb:
+          ingress: project-service # overlays/dev/msa/ingress.yaml의 project-service Ingress (order 90)
+          servicePort: 8080
+      analysis:
+        templates:
+          - templateName: project-service-error-rate
+        startingStep: 1 # 첫 setWeight(20%)로 canary가 요청을 받기 시작한 뒤부터 본다
+        args:
+          - name: canary-hash
+            valueFrom:
+              podTemplateHashValue: Latest
+      steps:
+        - setWeight: 20
+        - pause: { duration: 3m }
+        - setWeight: 50
+        - pause: { duration: 3m }
   selector:
     matchLabels:
       app.kubernetes.io/name: project-service
