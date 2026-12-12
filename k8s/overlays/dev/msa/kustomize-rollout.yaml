@@ -1,0 +1,38 @@
+# kustomize가 Argo Rollouts의 Rollout을 Deployment처럼 다루게 하는 설정 (#124)
+#   kustomize는 Rollout(CRD)의 Pod 템플릿 구조를 모른다. 이 설정이 없으면 configMapGenerator가 붙인 이름 뒤 해시
+#   (project-service-config → project-service-config-<해시>)가 Rollout의 envFrom에 반영되지 않아, Pod가 없는 ConfigMap을 찾다가
+#   CreateContainerConfigError로 뜨지 못한다 (2026-12-12 전환 때 실제로 발생)
+#   이미지(images)는 설정 없이도 바뀐다. 이름 참조만 필요하다
+# 참고: Argo Rollouts 문서 Kustomize Integration의 rollout-transform.yaml 중 이 레포에서 쓰는 부분만 옮겼다
+nameReference:
+  - kind: ConfigMap
+    version: v1
+    fieldSpecs:
+      - path: spec/template/spec/volumes/configMap/name
+        kind: Rollout
+      - path: spec/template/spec/containers/env/valueFrom/configMapKeyRef/name
+        kind: Rollout
+      - path: spec/template/spec/containers/envFrom/configMapRef/name
+        kind: Rollout
+      - path: spec/template/spec/initContainers/env/valueFrom/configMapKeyRef/name
+        kind: Rollout
+      - path: spec/template/spec/initContainers/envFrom/configMapRef/name
+        kind: Rollout
+  - kind: Secret
+    version: v1
+    fieldSpecs:
+      - path: spec/template/spec/volumes/secret/secretName
+        kind: Rollout
+      - path: spec/template/spec/containers/env/valueFrom/secretKeyRef/name
+        kind: Rollout
+      - path: spec/template/spec/containers/envFrom/secretRef/name
+        kind: Rollout
+      - path: spec/template/spec/initContainers/env/valueFrom/secretKeyRef/name
+        kind: Rollout
+      - path: spec/template/spec/initContainers/envFrom/secretRef/name
+        kind: Rollout
+  - kind: ServiceAccount
+    version: v1
+    fieldSpecs:
+      - path: spec/template/spec/serviceAccountName
+        kind: Rollout
