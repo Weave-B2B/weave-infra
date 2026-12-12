@@ -1,4 +1,4 @@
-import { aiJobFailures, aiJobHolds, aiJobQuestions, aiJobSeconds } from './config.js'
+import { aiFollowupSeconds, aiInitialJobSeconds, aiJobFailures, aiJobHolds, aiJobQuestions, aiJobSeconds } from './config.js'
 import { request, id, wait } from './http.js'
 import { judgeStatus } from './status.js'
 
@@ -22,13 +22,20 @@ function itemTag(items) {
 }
 
 export function runAiJob(projectId, changeRequestId, token, label = 'AI') {
-  let started = Date.now()
+  const jobStarted = Date.now()
+  const deadline = jobStarted + 15 * 60 * 1000
+  let started = jobStarted
+  const initialStarted = started
+  const answeredQuestions = new Set()
+  let followupStarted = null
+  let hasQuestion = false
   let readySince = null
   let notFoundSince = null
   let serverErrorStreak = 0
   let questions = 0
+  let noOpenQuestionSince = null
   let items = 0
-  while (Date.now() - started < 15 * 60 * 1000) {
+  while (Date.now() < deadline) {
     const statusResponse = request('GET', `/api/v1/projects/${id(projectId)}/change-requests/${id(changeRequestId)}/orchestrations/status`, token, undefined, { expected: [200, 404], tags: { purpose: 'measure', kind: 'measure' } })
     if (statusResponse.status === 404) {
       if (!notFoundSince) notFoundSince = Date.now()
@@ -57,33 +64,56 @@ export function runAiJob(projectId, changeRequestId, token, label = 'AI') {
     if (view.status === 'ready' && !readySince) readySince = Date.now()
     const result = judgeStatus(view.status, readySince)
     if (result === 'question') {
-      const question = Array.isArray(view.questions) ? view.questions[0] : null
+      const question = Array.isArray(view.questions) ? view.questions.find(q => q.status === 'open' && !answeredQuestions.has(q.question_id)) : null
+      if (!question) {
+        if (noOpenQuestionSince === null) noOpenQuestionSince = Date.now()
+        if (Date.now() - noOpenQuestionSince >= 120000) {
+          return fail(label, changeRequestId, items, questions, `입력 필요 상태인데 답변 가능한 열린 질문 없음(120초) revision=${view.stateRevision}`)
+        }
+        wait(3)
+        continue
+      }
+      noOpenQuestionSince = null
       if (!question?.question_id) return fail(label, changeRequestId, items, questions, '질문 ID 없음')
       questions += 1
       aiJobQuestions.add(1)
       // 질문 도착 = worker가 끝난 1회다 (설계: 질문·검토 대기에서 작업이 끝나고, 답한 뒤 실행은 새 1회). 이 구간도 기록한다
-      aiJobSeconds.add(Date.now() - started, { items: itemTag(items), end: 'question' })
+      const questionSeconds = Date.now() - started
+      aiJobSeconds.add(questionSeconds, { items: itemTag(items), end: 'question' })
+      if (!hasQuestion) aiInitialJobSeconds.add(Date.now() - initialStarted, { items: itemTag(items), end: 'question' })
+      if (followupStarted) aiFollowupSeconds.add(Date.now() - followupStarted, { items: itemTag(items), end: 'question' })
+      hasQuestion = true
       logResult(label, changeRequestId, started, items, questions, 'question')
       const answerBody = { expectedStateRevision: view.stateRevision, operationId: operationId(), questionId: question.question_id, answer: __ENV.B_ANSWER || '모르겠습니다, 일반적인 기준으로 진행해 주세요', disposition: 'provided' }
       const answer = request('POST', `/api/v1/projects/${id(projectId)}/change-requests/${id(changeRequestId)}/orchestrations/answers`, token, answerBody, { tags: { kind: 'user' } })
-      if (answer.status < 200 || answer.status >= 300) return fail(label, changeRequestId, items, questions, `답변 실패 ${answer.status}`)
-      started = Date.now()
+      if (answer.status < 200 || answer.status >= 300) {
+        console.warn(`${label} ANSWER_FAILED question=${question.question_id} revision=${view.stateRevision} status=${answer.status} body=${String(answer.body).slice(0, 500)}`)
+        return fail(label, changeRequestId, items, questions, `답변 실패 ${answer.status}`)
+      }
+      answeredQuestions.add(question.question_id)
+      followupStarted = Date.now()
+      started = followupStarted
       readySince = null
       continue
     }
+    noOpenQuestionSince = null
     if (result === 'hold') {
       aiJobHolds.add(1)
       aiJobSeconds.add(Date.now() - started, { items: itemTag(items), end: 'hold' })
+      if (hasQuestion) aiFollowupSeconds.add(Date.now() - followupStarted, { items: itemTag(items), end: 'hold' })
+      else aiInitialJobSeconds.add(Date.now() - initialStarted, { items: itemTag(items), end: 'hold' })
       return logResult(label, changeRequestId, started, items, questions, 'hold')
     }
     if (result === 'done') {
       aiJobSeconds.add(Date.now() - started, { items: itemTag(items), end: 'done' })
+      if (hasQuestion) aiFollowupSeconds.add(Date.now() - followupStarted, { items: itemTag(items), end: 'done' })
+      else aiInitialJobSeconds.add(Date.now() - initialStarted, { items: itemTag(items), end: 'done' })
       return logResult(label, changeRequestId, started, items, questions, 'completed')
     }
     if (result === 'failed') return fail(label, changeRequestId, items, questions, '실패 상태')
     wait(3)
   }
-  return fail(label, changeRequestId, items, questions, 'timeout')
+  return fail(label, changeRequestId, items, questions, 'timeout(전체 작업 15분)')
 }
 
 function logResult(label, changeRequestId, started, items, questions, result) {
@@ -92,7 +122,7 @@ function logResult(label, changeRequestId, started, items, questions, result) {
 }
 
 export function fail(label, changeRequestId, items, questions, reason) {
-  aiJobFailures.add(1)
+  aiJobFailures.add(1, { phase: questions > 0 ? 'followup' : 'initial' })
   console.log(`${label} ${String(changeRequestId).slice(0, 8)} failed ${reason} items=${items} questions=${questions}`)
   return 'failed'
 }

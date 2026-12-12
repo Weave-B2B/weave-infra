@@ -9,9 +9,17 @@ const targetStatuses = new Set(
 
 // A·F가 함께 사용할 변경 요청 대상 목록을 수집한다.
 export function collectTargets(token, projectId) {
-  const list = request('GET', `/api/v1/projects/${id(projectId)}/change-requests?page=0&size=100`, token)
-  const rows = list.json()
-  const changeRequests = Array.isArray(rows) ? rows : rows.items || []
+  const changeRequests = []
+  for (let page = 0; ; page += 1) {
+    const list = request('GET', `/api/v1/projects/${id(projectId)}/change-requests?page=${page}&size=100`, token)
+    if (list.status !== 200) throw new Error(`대상 목록 조회 실패: ${list.status}`)
+    const rows = list.json()
+    const items = Array.isArray(rows) ? rows : rows.items
+    if (!Array.isArray(items)) throw new Error('대상 목록 응답 형식 오류')
+    changeRequests.push(...items)
+    if (Array.isArray(rows) || !rows.hasNext) break
+    if (page >= 999) throw new Error('대상 목록 페이지 제한 초과')
+  }
   const result = { changeRequestIds: [], reviewVersionIds: [], requestItemIds: [] }
   const statusCounts = new Map([...targetStatuses].map(status => [status, 0]))
   let skipped = 0

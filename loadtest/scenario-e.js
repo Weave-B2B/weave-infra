@@ -16,6 +16,7 @@ const eStages = smokeSettings.enabled ? smokeSettings.stages : stages(__ENV.E_ST
 const plan = stagePlan(eStages, startVUs)
 
 export const options = {
+  setupTimeout: '10m',
   noCookiesReset: true,
   thresholds: {
     // 합격 기준은 설계대로 5xx 1% 이하만. 단계별 p95는 비교용으로 찍기만 한다.
@@ -47,7 +48,7 @@ export function setup() {
   const state = {}
   const token = tokenFor(state)
   const targets = collectTargets(token, ids.aiProjectId)
-  if (!targets.changeRequestIds.length) console.warn('완료된 변경 요청이 없어 E의 관련 조회를 건너뜁니다.')
+  if (!targets.changeRequestIds.length) throw new Error('E에 필요한 완료된 변경 요청이 없습니다.')
   return { ...ids, ...targets }
 }
 

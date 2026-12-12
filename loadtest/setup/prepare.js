@@ -29,7 +29,7 @@ if (onlyIndex) {
   if (!existingIds.aiProjectId) throw new Error(`LOADTEST_IDS 파일에 aiProjectId가 없다: ${idsPath}`)
 }
 
-export const options = { scenarios: { setup: { executor: 'shared-iterations', vus: 1, iterations: 1 } }, thresholds: {} }
+export const options = { setupTimeout: '10m', scenarios: { setup: { executor: 'shared-iterations', vus: 1, iterations: 1 } }, thresholds: {} }
 
 function project(session, name) {
   const response = request('POST', '/api/v1/projects', session, { projectName: name, customerName: '부하테스트(가상)', companyRoleName: 'SI 업체', contractType: 'FIXED_PRICE', projectCurrency: 'KRW', projectDescription: 'dev 부하 테스트 데이터' })

@@ -1,4 +1,7 @@
 import exec from 'k6/execution'
+import { Gauge } from 'k6/metrics'
+
+const stageMarker = new Gauge('stage_marker')
 
 // '30s', '5m', '1h', '500ms' 같은 시간을 초로 바꾼다.
 export function durationSeconds(duration) {
@@ -46,4 +49,6 @@ export function tagStage(plan) {
   const elapsed = (Date.now() - exec.scenario.startTime) / 1000
   const current = plan.find(item => elapsed >= item.from && elapsed < item.to)
   exec.vu.metrics.tags.stage = current ? current.label : 'end'
+  const order = current ? plan.indexOf(current) : plan.length
+  stageMarker.add(order, { stage: current ? current.label : 'end' })
 }

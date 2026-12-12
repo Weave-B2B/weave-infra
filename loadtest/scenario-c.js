@@ -71,25 +71,35 @@ function uploadRow(row, projectId, token) {
   const signedBody = { originalFilename: row.file, mimeType: 'application/pdf', sizeBytes: Number(row.size_bytes), sha256: row.sha256.toLowerCase(), filePurpose: 'CONTRACT_DOCUMENT' }
   const signed = request('POST', `/api/v1/projects/${id(projectId)}/files/upload-url`, token, signedBody, { tags: { kind: 'user' } })
   if (fail(row.file, signed, 'upload-url', started, size)) return
+  let signedData
+  try { signedData = signed.json() } catch (_) { uploadFailures.add(1, { size, step: 'upload-url-json' }); console.error(`C ${row.file} upload-url 응답 JSON 오류`); return }
+  if (!signedData.uploadUrl || !signedData.fileObjectId) { uploadFailures.add(1, { size, step: 'upload-url-fields' }); console.error(`C ${row.file} 업로드 정보 누락`); return }
   const uploadStarted = Date.now()
-  const put = http.request(signed.json('method') || 'PUT', signed.json('uploadUrl'), bytes, { headers: signed.json('requiredHeaders') || {}, tags: { kind: 's3' } })
+  const put = http.request(signedData.method || 'PUT', signedData.uploadUrl, bytes, { headers: signedData.requiredHeaders || {}, tags: { kind: 's3' } })
   s3UploadSeconds.add(Date.now() - uploadStarted, { size })
   if (fail(row.file, put, 's3', started, size)) return
-  const fileId = signed.json('fileObjectId')
+  const fileId = signedData.fileObjectId
   const complete = request('POST', `/api/v1/projects/${id(projectId)}/files/${id(fileId)}/complete`, token, {}, { tags: { kind: 'user' } })
   if (fail(row.file, complete, 'complete', started, size)) return
   const documentBody = { documentTitle: row.file, documentType: documentType(row), fileObjectId: fileId, documentApprovalStatus: 'APPROVED', documentEffectiveDate: new Date().toISOString().slice(0, 10) }
   const document = request('POST', `/api/v1/projects/${id(projectId)}/documents`, token, documentBody, { tags: { kind: 'user' } })
   if (fail(row.file, document, 'document', started, size)) return
-  const documentId = document.json('documentId')
+  let doc
+  try { doc = document.json() } catch (_) { indexFailures.add(1); indexSuccess.add(0); console.error(`C ${row.file} 문서 등록 응답 JSON 오류; 실제 등록 여부 확인 필요`); return }
+  const documentId = doc.documentId
   // 저장 대조용: 테스트 뒤 verify/storage.js가 이 줄로 만든 문서가 DB에 정확히 한 번 있는지 본다
-  console.log(`CREATED doc ${projectId} ${documentId}`)
-  const versionId = document.json('documentVersionId')
+  if (documentId) console.log(`CREATED doc ${projectId} ${documentId}`)
+  const versionId = doc.documentVersionId
+  if (!documentId || !versionId) { indexFailures.add(1); indexSuccess.add(0); console.error(`C ${row.file} 문서 ID 누락; 실제 등록 여부 확인 필요`); return }
   const processingStarted = Date.now()
   let status = ''
   while (Date.now() - processingStarted < 15 * 60 * 1000 && !['READY', 'FAILED'].includes(status)) {
     const processing = request('GET', `/api/v1/projects/${id(projectId)}/documents/${id(documentId)}/versions/${id(versionId)}/processing`, token, undefined, { tags: { purpose: 'measure', size } })
-    status = String(processing.json('processingStatus') || processing.json('status') || '').toUpperCase()
+    try {
+      if (processing.status !== 200) throw new Error(`HTTP_${processing.status}`)
+      const body = processing.json()
+      status = String(body.processingStatus || body.status || '').toUpperCase()
+    } catch (error) { status = 'FAILED'; console.error(`C ${row.file} 처리 상태 조회 실패: ${error.message}`) }
     if (!['READY', 'FAILED'].includes(status)) wait(3)
   }
   if (status === 'READY') {
