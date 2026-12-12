@@ -9,6 +9,10 @@ kind: Kustomization
 
 namespace: weave-dev-msa
 
+# project-service는 Rollout(Argo Rollouts)이다. configMapGenerator 이름 해시를 Rollout에도 반영하려면 필요하다
+configurations:
+  - kustomize-rollout.yaml
+
 resources:
   - namespace.yaml
   - ../../../base/common
