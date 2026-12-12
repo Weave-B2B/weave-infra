@@ -65,26 +65,6 @@ spec:
   destination:
     server: https://kubernetes.default.svc
     namespace: weave-dev-msa
-  # project-service 카나리 배포(#124): Argo Rollouts 컨트롤러가 배포 중에 바꾸는 값은 비교하지 않는다
-  #   비교하면 배포 중 OutOfSync가 되고, selfHeal이 Git 값(stable 100)으로 되돌려 카나리 가중치가 깨진다
-  #   ApplyOutOfSyncOnly라 Ingress의 다른 부분이 바뀔 때만 다시 적용되고, 그때 annotation은 Git의 시작값(stable 100)으로 돌아간다
-  ignoreDifferences:
-    - group: networking.k8s.io
-      kind: Ingress
-      name: project-service
-      jsonPointers:
-        - /metadata/annotations/alb.ingress.kubernetes.io~1actions.project-service
-    # 두 Service의 selector에 컨트롤러가 rollouts-pod-template-hash를 붙인다
-    - group: ""
-      kind: Service
-      name: project-service
-      jsonPointers:
-        - /spec/selector/rollouts-pod-template-hash
-    - group: ""
-      kind: Service
-      name: project-service-canary
-      jsonPointers:
-        - /spec/selector/rollouts-pod-template-hash
   syncPolicy:
     automated:
       prune: true

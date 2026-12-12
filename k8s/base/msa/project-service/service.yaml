@@ -11,8 +11,7 @@ spec:
     - name: http
       port: 8080
       targetPort: http
-    # Prometheus는 이 포트가 아니라 service-metrics.yaml(project-service-metrics)로 수집한다 (카나리 배포 중 canary Pod도 수집하려고)
-    #   ServiceMonitor weave-msa의 keep 규칙이 이 Service를 수집 대상에서 뺀다. 포트는 다른 서비스와 모양을 맞추려고 남겨 둔다
+    # Prometheus 수집용 (/actuator/prometheus). Ingress는 http 포트만 쓰므로 외부로 노출되지 않는다
     - name: metrics
       port: 8081
       targetPort: metrics

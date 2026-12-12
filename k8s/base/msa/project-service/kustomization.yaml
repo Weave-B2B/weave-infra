@@ -11,11 +11,8 @@ labels:
 
 resources:
   - serviceaccount.yaml
-  - rollout.yaml
+  - deployment.yaml
   - service.yaml
-  - service-canary.yaml
-  - service-metrics.yaml
-  - analysis-template.yaml
   - hpa.yaml
   - pdb.yaml
   - network-policy.yaml
