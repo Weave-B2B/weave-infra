@@ -22,13 +22,15 @@ x-msa-common: &msa-common
     # 서비스 주소는 실제로 부르는 것만 아래 각 서비스에 둔다(weave-msa 각 서비스 application.yml의 *_SERVICE_BASE_URL과 맞출 것).
     INTERNAL_SERVICE_TOKEN: ${INTERNAL_SERVICE_TOKEN:-local-msa-internal-token}
     GOOGLE_CLIENT_ID: ${GOOGLE_CLIENT_ID:-local}
-    S3_ENDPOINT: http://localstack:4566
-    S3_PUBLIC_ENDPOINT: http://localhost:${LOCALSTACK_PORT:-4566}
+    S3_ENDPOINT: http://minio:9000
+    S3_PUBLIC_ENDPOINT: http://localhost:${MINIO_PORT:-9000}
+    STORAGE_S3_ACCESS_KEY: ${MINIO_ROOT_USER:-weave-local}
+    STORAGE_S3_SECRET_KEY: ${MINIO_ROOT_PASSWORD:-weave-local-secret}
     SQS_ENABLED: "true"
     SQS_ENDPOINT: http://localstack:4566
     AWS_REGION: ap-northeast-2
-    AWS_ACCESS_KEY_ID: test
-    AWS_SECRET_ACCESS_KEY: test
+    AWS_ACCESS_KEY_ID: ${MINIO_ROOT_USER:-weave-local}
+    AWS_SECRET_ACCESS_KEY: ${MINIO_ROOT_PASSWORD:-weave-local-secret}
     SQS_INDEX_REQUEST_URL: http://localstack:4566/000000000000/weave-dev-index-request
     SQS_INDEX_RESULT_URL: http://localstack:4566/000000000000/weave-dev-index-result
     SQS_ANALYSIS_REQUEST_URL: http://localstack:4566/000000000000/weave-dev-analysis-request
@@ -39,6 +41,8 @@ x-msa-common: &msa-common
       condition: service_healthy
     localstack:
       condition: service_healthy
+    minio-init:
+      condition: service_completed_successfully
 
 services:
   identity-service:
@@ -174,10 +178,10 @@ services:
       AWS_ACCESS_KEY_ID: ${AWS_ACCESS_KEY_ID:-test}
       AWS_SECRET_ACCESS_KEY: ${AWS_SECRET_ACCESS_KEY:-test}
       AWS_SESSION_TOKEN: ${AWS_SESSION_TOKEN:-}
-      # 업로드한 문서 원본(S3=LocalStack). 색인할 때 워커가 여기서 파일을 읽는다
-      S3_ENDPOINT: http://localstack:4566
-      S3_ACCESS_KEY_ID: test
-      S3_SECRET_ACCESS_KEY: test
+      # 업로드한 문서 원본(S3=MinIO 볼륨 영구 저장). 색인·공수 분석 시 워커가 여기서 파일을 읽는다
+      S3_ENDPOINT: http://minio:9000
+      S3_ACCESS_KEY_ID: ${MINIO_ROOT_USER:-weave-local}
+      S3_SECRET_ACCESS_KEY: ${MINIO_ROOT_PASSWORD:-weave-local-secret}
       S3_SOURCE_BUCKET: weave-dev-files
       S3_RESULT_BUCKET: weave-dev-files
       # MSA 로컬은 키 없이 화면 흐름을 확인하도록 기본값을 둔다
@@ -219,6 +223,8 @@ services:
     depends_on:
       localstack:
         condition: service_healthy
+      minio-init:
+        condition: service_completed_successfully
       vector-db:
         condition: service_healthy
       project-service:
@@ -256,6 +262,8 @@ services:
     depends_on:
       localstack:
         condition: service_healthy
+      minio-init:
+        condition: service_completed_successfully
       vector-db:
         condition: service_healthy
       ai-agent:
@@ -326,7 +334,38 @@ services:
       timeout: 5s
       retries: 30
 
+  minio:
+    image: cgr.dev/chainguard/minio:latest
+    container_name: weave-msa-minio
+    command: ["server", "/data", "--console-address", ":9001"]
+    environment:
+      MINIO_ROOT_USER: ${MINIO_ROOT_USER:-weave-local}
+      MINIO_ROOT_PASSWORD: ${MINIO_ROOT_PASSWORD:-weave-local-secret}
+    ports:
+      - "${MINIO_PORT:-9000}:9000"
+      - "${MINIO_CONSOLE_PORT:-9001}:9001"
+    volumes:
+      - weave-msa-minio-data:/data
+
+  minio-init:
+    image: localstack/localstack:3.8
+    container_name: weave-msa-minio-init
+    depends_on:
+      minio:
+        condition: service_started
+    environment:
+      MINIO_ROOT_USER: ${MINIO_ROOT_USER:-weave-local}
+      MINIO_ROOT_PASSWORD: ${MINIO_ROOT_PASSWORD:-weave-local-secret}
+    entrypoint:
+      - /bin/sh
+      - -c
+      - >
+        until curl -sf http://minio:9000/minio/health/live; do sleep 1; done &&
+        export AWS_ACCESS_KEY_ID="$${MINIO_ROOT_USER}" AWS_SECRET_ACCESS_KEY="$${MINIO_ROOT_PASSWORD}" AWS_DEFAULT_REGION=ap-northeast-2 &&
+        (aws --endpoint-url=http://minio:9000 s3api head-bucket --bucket weave-dev-files 2>/dev/null || aws --endpoint-url=http://minio:9000 s3 mb s3://weave-dev-files)
+
 volumes:
   weave-msa-pgdata:
   weave-msa-vector-data:
   weave-msa-localstack-data:
+  weave-msa-minio-data:
