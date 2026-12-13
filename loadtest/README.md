@@ -250,6 +250,7 @@ caffeinate -i k6 run scenario-g.js 2>&1 | tee results/G.log             # 기본
 G_DURATION=60m caffeinate -i k6 run scenario-g.js 2>&1 | tee results/G.log   # 시간 바꾸기
 ```
 
+- G는 시작 후 2분이 지난 뒤 p95 700ms 또는 5xx 1% 기준을 넘으면 k6가 자동 중단한다. 자동 중단된 실행은 조기 종료·SLO 실패로 기록하고, 결과 CSV와 k6 요약을 보존한다.
 - E 유지 구간 이름: `p1_5` 몰리기 전 5명, `p2_40` 몰린 40명, `p3_5` 몰림이 끝난 뒤 5명. 합격 기준은 5xx 1% 이하뿐이고 단계별 p95는 비교용으로만 찍는다. 회복 시간(몰림이 끝난 시각부터 1분 단위 p95·5xx가 `p1_5` 수준으로 돌아온 시각까지)은 CSV에서 본다.
 
 #### F 처리량 한계 (API 하나씩)

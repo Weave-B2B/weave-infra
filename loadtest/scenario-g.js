@@ -1,14 +1,18 @@
-import { thresholds, smokeConfig, stages, ids } from './lib/config.js'
+import { smokeConfig, stages, ids } from './lib/config.js'
 import { tokenFor } from './lib/http.js'
 import { collectTargets } from './lib/targets.js'
 import { generalFlow, thinkTime } from './lib/flows.js'
 
 const smokeSettings = smokeConfig()
+const sustainedThresholds = {
+  'http_req_duration{scenario:sustained}': [{ threshold: 'p(95)<=700', abortOnFail: true, delayAbortEval: '2m' }],
+  'server_errors{scenario:sustained}': [{ threshold: 'rate<=0.01', abortOnFail: true, delayAbortEval: '2m' }],
+}
 
 export const options = {
   setupTimeout: '10m',
   noCookiesReset: true,
-  thresholds,
+  thresholds: sustainedThresholds,
   scenarios: {
     sustained: {
       executor: 'ramping-vus',
