@@ -191,6 +191,18 @@ bash scripts/msa-local.sh stop
 
 다음 사용 시에는 start와 frontend만 다시 실행합니다. reset이나 down -v는 사용하지 않습니다.
 
+## STEP 8. 백업과 복구 리허설
+
+중요한 변경 전이나 정기적으로 서비스 DB·지식베이스 벡터·임베딩 설정을 백업하고, 최근 백업이 실제로 복원되는지 확장합니다. 자세한 대상·검증 항목은 [백업·복구 가이드](backup-restore.md)를 따릅니다.
+
+```bash
+bash scripts/msa-local.sh backup     # .msa-backups/<시각>/ 에 DB·벡터·.env.msa·manifest 저장
+bash scripts/msa-local.sh rehearsal  # 임시 PG 컨테이너에 복원→스키마·행 수·읽기 전용 검증→자동 정리
+bash scripts/msa-local.sh backups    # 목록과 리허설 여부
+```
+
+실행 중인 스택을 멈추지 않으며, 임시 컨테이너는 자동 삭제됩니다. 리허설은 백업 시점의 스키마·행 수와 대조하므로 백업 이후 새 데이터가 생겼으면 실패할 수 있습니다. 이 때는 라이브를 초기화하지 말고 새 백업으로 다시 실행합니다. `.msa-backups/`는 비밀값을 포함하므로 공유하지 않습니다.
+
 ## 오류 해결 가이드
 
 | 증상 | 확인 및 해결 |
@@ -204,6 +216,8 @@ bash scripts/msa-local.sh stop
 | embed status에서 missing이 0보다 큼 | 현재 모델 또는 두 모델의 누락분만 embed 명령으로 생성 |
 | conflicts가 0보다 큼 | 청크와 기존 벡터 정보 불일치. 강제 덮어쓰기나 삭제 대신 담당자에게 문의 |
 | 인증번호가 오지 않음 | SMTP 미설정이면 msa-local.sh code로 확인 |
+| Backup ready는 나왔으나 rehearsal가 실패 | 백업 이후 라이브 데이터가 바뀌었을 수 있음. 라이브 초기화 금지, 새 backup 후 rehearsal 재실행 |
+| rehearsal 도중 임시 컨테이너 종료 | `weave-dr-check-*` 컨테이너·`weave.local.check` 라벨 볼륨/네트워크만 정리; 라이브는 시작/종료하지 않음 |
 | 로그인 또는 Gmail 연결 오류 | 다시 로그인하고 OAuth 설정과 기존 토큰 암호화 키 확인 |
 | 최신 코드가 화면에 반영되지 않음 | dev pull 후 start 및 frontend 재실행; 프론트 의존성 변경 시 npm ci |
 
@@ -225,7 +239,8 @@ bash scripts/msa-local.sh stop
 bash -n scripts/msa-local.sh
 bash -n scripts/msa-migrate.sh
 python3 -m unittest discover -s scripts -p 'test_msa_maintenance.py'
-python3 -m py_compile scripts/msa-maintenance.py
+python3 -m unittest discover -s scripts -p 'test_msa_backup.py'
+python3 -m py_compile scripts/msa-maintenance.py scripts/msa-backup.py
 ```
 
 별도의 폐기 가능한 로컬 Docker 환경에서 fresh/monolith 전환, 누락 벡터 재생성, 양쪽 공급자 전환, OAuth/SMTP/PDF 및 실제 CR 분석을 검증한 뒤 팀에 배포합니다.
