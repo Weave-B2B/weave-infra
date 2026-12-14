@@ -197,8 +197,12 @@ docker exec weave-localstack awslocal sqs get-queue-attributes \
 ./scripts/msa-local.sh logs change-service   # 서비스 로그
 ./scripts/msa-local.sh check      # gateway를 통해 서비스 4개에 닿는지 확인
 ./scripts/msa-local.sh accounts   # 서비스별 DB 계정이 생기기 전에 만든 데이터에 계정·권한 적용(데이터 유지)
+./scripts/msa-local.sh backup     # 서비스 DB·지식베이스 벡터·임베딩 설정 백업(.msa-backups, Git 제외)
+./scripts/msa-local.sh rehearsal  # 최근 백업을 일회용 DB로 복원해 복구 검증(자동 정리) · backups로 목록
 ./scripts/msa-local.sh stop       # 끄기 (데이터 유지). reset은 데이터까지 삭제
 ```
+
+백업 대상·RPO/RTO·운영 RDS/S3 자동화 설계와 복구 리허설 기록 방법은 [백업·복구 가이드](docs/backup-restore.md)와 [운영 백업 설계](eks/backup/README.md)를 따른다.
 
 기존 환경의 최신 코드 반영은 [로컬 갱신·교체 안내](docs/msa-local-update.md)를 따른다. `update ai` 또는 `dev ai`처럼 범위를 선택할 수 있으며, DB·큐·벡터 DB와 다른 검증 스택은 재생성하지 않는다. `dev` 모드는 원격 pull이나 파일 감시 없이 명시한 작업 경로의 미커밋 코드를 비공개 스냅샷으로 빌드하며, FE는 기존 로컬 Vite 개발 서버를 그대로 사용한다.
 

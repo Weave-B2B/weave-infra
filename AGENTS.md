@@ -21,6 +21,9 @@
 | AWS 임시 자격 증명 갱신 및 Bedrock 전환 | `bash scripts/msa-local.sh model bedrock --aws-profile PROFILE` |
 | 양쪽 모델의 누락 임베딩 생성 (활성 모델 유지) | `bash scripts/msa-local.sh embed both` |
 | 모델별 임베딩 상태 확인 (읽기 전용, API 호출 없음) | `bash scripts/msa-local.sh embed status` |
+| 서비스 DB·지식베이스 벡터·임베딩 설정 백업 | `bash scripts/msa-local.sh backup` |
+| 백업을 임시 DB로 복원해 복구 검증 (자동 정리) | `bash scripts/msa-local.sh rehearsal` |
+| 백업 목록·리허설 여부 확인 | `bash scripts/msa-local.sh backups` |
 | 환경·실행 설정 진단 | `bash scripts/msa-local.sh doctor` |
 | 컨테이너 및 큐 상태 확인 | `bash scripts/msa-local.sh status` |
 | 서비스 경로·JWKS 확인 | `bash scripts/msa-local.sh check` |
@@ -29,6 +32,13 @@
 | 정상 종료 (데이터 유지) | `bash scripts/msa-local.sh stop` |
 
 최초 전환에서 양쪽 임베딩을 미리 준비하려면 `--both`를 추가한다. 공급자 선택, 기존 데이터 이전 여부, API 비용 발생 가능성을 확인하고 실행한다. 기존 MSA 데이터가 있으면 `--from-monolith`를 실행하지 않는다. `embed status`에 필요한 모듈이 이미지에 없으면 최신 AI 코드를 확인한 뒤 `start`로 빌드한다.
+
+## 백업과 복구 리허설
+
+- `backup`은 실행 중인 스택을 멈추지 않고 서비스 DB(`public` 제외)·지식베이스 벡터 테이블·`.env.msa`와 임베딩 프로필을 `.msa-backups/<시각>/`에 `manifest.json`(해시·테이블·행 수·스키마)과 함께 저장한다. 폴더는 0700, 파일은 0600이며 Git에서 제외된다.
+- `rehearsal`은 백업 파일 해시를 manifest와 대조한 뒤, 라이브와 같은 PostgreSQL 메이저의 일회용 컨테이너에 복원해 스키마·행 수를 비교하고 쓰기가 거부되는지(읽기 전용) 확인한다. 결과는 `rehearsal.json`에 남기고 임시 컨테이너·네트워크·볼륨은 자동 삭제한다. 라이브 DB·볼륨은 건드리지 않는다.
+- 백업 이후 라이브에 새 데이터가 쌓이면 행 수가 달라 리허설이 실패할 수 있다(스키마 일치·해시 일치가 핵심). 실패 시 라이브를 초기화하지 말고 새 백업으로 다시 실행한다.
+- 운영(EKS/RDS·S3)의 자동 백업 설계와 절차는 [백업·복구 가이드](docs/backup-restore.md)를 따른다. 운영 리소스 생성·복원은 사용자 승인 없이 실행하지 않는다.
 
 ## 최신 PR 반영
 
