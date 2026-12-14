@@ -55,8 +55,8 @@ managedNodeGroups:
     maxPodsPerNode: 30
     privateNetworking: true
     # 일반용 2대. AI Pod(API 서버·워커)는 weave-ng-ai로 옮겼다 (#101)
-    # 2a·2c에 한 대씩 있어야 한다. Loki·Tempo·Grafana 저장소(EBS)는 2a, Prometheus 저장소는 2c에 있고
-    # coredns·metrics-server는 영역마다 1개씩 떠야 한다
+    # 2a·2c에 한 대씩 있어야 한다. Prometheus 저장소(EBS)가 2c에 있고 coredns·metrics-server는 영역마다 1개씩 떠야 한다
+    # Loki·Tempo·Grafana(저장소 2a)는 weave-ng-obs로 옮긴다 (#134)
     # (이전: AI 워커의 메모리 2Gi 요청 때문에 2대 → 3대로 늘렸다 (#65))
     desiredCapacity: 2
     minSize: 0
@@ -88,6 +88,33 @@ managedNodeGroups:
     taints:
       - key: weave.io/role
         value: ai
+        effect: NoSchedule
+    updateConfig:
+      maxUnavailable: 1
+
+  # 관측 전용 1대 (#134). Loki·Tempo·Grafana가 뜬다
+  # Tempo가 블록 병합 때 메모리 한도(768Mi)를 넘어 재시작되는데, 일반 노드에는 한도를 올릴 빈자리가 없다
+  # 일반 노드에 두면 MSA Pod와 섞여 같은 문제가 다시 생기므로 taint로 다른 Pod를 막는다
+  # 관측 Pod는 nodeSelector·tolerations로 이 노드에만 뜬다 (eks/observability의 Helm values)
+  # Loki·Tempo·Grafana 저장소(EBS)가 2a에 있어 2a에만 띄운다. EBS는 다른 영역 노드에 붙일 수 없다
+  # Prometheus는 저장소가 2c에 있어 일반 노드에 그대로 둔다
+  - name: weave-ng-obs
+    amiFamily: AmazonLinux2023
+    instanceType: t3.medium
+    maxPodsPerNode: 30
+    privateNetworking: true
+    availabilityZones: ["ap-northeast-2a"]
+    desiredCapacity: 1
+    minSize: 0
+    maxSize: 1 # 9to6 시간표(weave-start)에 이 노드 그룹도 따로 등록한다
+    volumeSize: 30
+    volumeType: gp3
+    disablePodIMDS: true
+    labels:
+      weave.io/role: observability
+    taints:
+      - key: weave.io/role
+        value: observability
         effect: NoSchedule
     updateConfig:
       maxUnavailable: 1
