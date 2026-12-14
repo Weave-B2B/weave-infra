@@ -5,6 +5,9 @@
 #                                    최초 설정·선택적 로컬 데이터 이전·임베딩 준비(대화형 확인)
 #   ./scripts/msa-local.sh model openai|bedrock  누락 벡터 준비 후 모델 변경·AI 재생성
 #   ./scripts/msa-local.sh embed openai|bedrock|both|status  추가 색인 또는 읽기 전용 coverage
+#   ./scripts/msa-local.sh backup    서비스 DB·지식베이스 벡터·임베딩 설정을 .msa-backups/<시각>/에 백업
+#   ./scripts/msa-local.sh rehearsal [--folder PATH] [--keep]  백업을 임시 DB로 복원해 복구 리허설(검증 후 자동 정리)
+#   ./scripts/msa-local.sh backups   백업 목록과 리허설 여부
 #   ./scripts/msa-local.sh doctor     비밀값을 출력하지 않는 설정·기동 점검
 #   ./scripts/msa-local.sh start      전체 띄우기(서비스 4개·AI·gateway·DB·LocalStack)와 기동 확인, 접속 안내
 #   ./scripts/msa-local.sh update [all|ai|identity|project|billing|change|gateway] [--dry-run]  앱 레포 갱신·선택 빌드·정상 종료 후 교체
@@ -229,6 +232,15 @@ case "$cmd" in
   migrate|model|embed|doctor)
     command -v python3 >/dev/null || { echo 'Python 3.9+ is required for local MSA maintenance.' >&2; exit 1; }
     exec python3 "$root/scripts/msa-maintenance.py" "$@"
+    ;;
+  backup|rehearsal|backups)
+    command -v python3 >/dev/null || { echo 'Python 3.9+ is required for local MSA backup.' >&2; exit 1; }
+    shift
+    case "$cmd" in
+      backup) exec python3 "$root/scripts/msa-backup.py" backup ;;
+      rehearsal) exec python3 "$root/scripts/msa-backup.py" rehearsal "$@" ;;
+      backups) exec python3 "$root/scripts/msa-backup.py" list ;;
+    esac
     ;;
   start|up)
     need_repo weave-msa; need_repo weave-ai-agent; need_accounts_files
