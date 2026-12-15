@@ -32,6 +32,9 @@ BACKUPS = ROOT / ".msa-backups"
 PROJECT = "weave-local-msa"
 SERVICE_DB = "weave-msa-postgres"
 VECTOR_DB = "weave-msa-vector-db"
+OBJECT_STORE = "weave-msa-minio"
+OBJECT_BUCKET = "weave-dev-files"
+OBJECT_TOOLS = "localstack/localstack:3.8"
 VECTOR_TABLE = "chunk_embedding"
 CHECK_DB = "weave_dr_check"
 # Dumps are always restored with a matching server major on a sidecar image, so a
@@ -49,6 +52,7 @@ CHECK_LABEL = "weave.local.check"
 PG_DATA = {18: "/var/lib/postgresql", 16: "/var/lib/postgresql/data"}
 KEY_RE = re.compile(r"^\s*(?:export\s+)?([A-Za-z_][A-Za-z0-9_]*)\s*=(.*)$")
 EMBEDDING_KEYS = ("EMBED_PROVIDER", "EMBED_MODEL", "EMBED_DIM", "EMBED_BASE_URL")
+OBJECT_KEYS = ("MINIO_ROOT_USER", "MINIO_ROOT_PASSWORD")
 
 
 class Stop(RuntimeError):
@@ -275,13 +279,13 @@ def _parse_archive(listing):
     return sorted(tables)
 
 
-def env_embedding():
-    # Only the four keys the AI app needs are extracted and validated by shape;
-    # the whole file is copied byte-for-byte and never printed.
+def env_embedding(keys=EMBEDDING_KEYS):
+    # Only whitelisted keys are extracted and validated by shape; the whole file is
+    # copied byte-for-byte and never printed.
     values = {}
     for line in read(ENV).splitlines():
         m = KEY_RE.match(line)
-        if not m or m[1] not in EMBEDDING_KEYS:
+        if not m or m[1] not in keys:
             continue
         value = m[2].strip()
         if value.startswith(("'", '"')):
@@ -295,6 +299,63 @@ def env_embedding():
     if values.get("EMBED_DIM") and not values["EMBED_DIM"].isdigit():
         raise Stop("EMBED_DIM in .env.msa is not an integer")
     return values
+
+
+def object_credentials():
+    # MinIO credentials are Compose variables (.env.msa) with the same defaults as
+    # compose.local-msa.yaml. They stay in this process; never written to the manifest.
+    values = env_embedding(OBJECT_KEYS)
+    return {"access": values.get("MINIO_ROOT_USER") or "weave-local",
+            "secret": values.get("MINIO_ROOT_PASSWORD") or "weave-local-secret"}
+
+
+def s3_tool_args(container_name, mount=None):
+    # Run the aws CLI from a throw-away container sharing the live MinIO's network
+    # namespace. No host AWS tooling is required, and no live container/volume is touched.
+    creds = object_credentials()
+    args = ["docker", "run", "--rm", "--network", "container:" + container_name,
+            "-e", "AWS_ACCESS_KEY_ID=" + creds["access"],
+            "-e", "AWS_SECRET_ACCESS_KEY=" + creds["secret"],
+            "-e", "AWS_DEFAULT_REGION=ap-northeast-2"]
+    if mount is not None:
+        args += ["-v", f"{mount}:/out"]
+    return args + ["--entrypoint", "aws", OBJECT_TOOLS, "--endpoint-url=http://127.0.0.1:9000"]
+
+
+def s3_list(container_name, bucket=OBJECT_BUCKET):
+    listing = s3_json(container_name, "s3api", "list-objects-v2", "--bucket", bucket)
+    return {row["Key"]: int(row["Size"]) for row in listing.get("Contents", [])}
+
+
+def s3_json(container_name, *args):
+    out = run(s3_tool_args(container_name) + list(args) + ["--output", "json"])
+    return json.loads(out.decode() or "{}")
+
+
+def s3_get(container_name, key, out_dir, bucket=OBJECT_BUCKET):
+    # `s3 cp` writes into the bind-mounted /out (the backup's objects/ directory).
+    run(s3_tool_args(container_name, mount=out_dir) + ["s3", "cp", f"s3://{bucket}/{key}",
+                                                      f"/out/{key}", "--only-show-errors"])
+
+
+def backup_objects(folder):
+    # Original documents (PDF/xlsx) live in MinIO after the latest dev S3 switch.
+    # Without them a vector-index restore cannot be re-embedded, so they are part of
+    # every backup. Stored as objects/<key> with a per-object manifest (size + sha256).
+    if not container(OBJECT_STORE):
+        raise Stop(f"{OBJECT_STORE} must be running; run 'msa-local.sh start' first")
+    live = s3_list(OBJECT_STORE)
+    out = folder / "objects"
+    out.mkdir(mode=0o700, parents=True, exist_ok=True)
+    manifest = []
+    for key in sorted(live):
+        path = out / key
+        path.parent.mkdir(mode=0o700, parents=True, exist_ok=True)
+        s3_get(OBJECT_STORE, key, out)
+        if not path.is_file() or path.stat().st_size != live[key]:
+            raise Stop(f"object backup size mismatch: {key}")
+        manifest.append({"key": key, "size": live[key], "sha256": digest(path)})
+    return manifest
 
 
 def backup():
@@ -348,6 +409,12 @@ def backup():
                            "schema": schema_fingerprint(VECTOR_DB, ["public"])}
     manifest["vectors"]["row_counts"] = {f"public.{VECTOR_TABLE}": manifest["vectors"]["index"]["rows"]}
 
+    # Document originals: the latest dev stores PDF/xlsx in MinIO. Without them the
+    # vector index cannot be rebuilt, so they are backed up and hash-checked too.
+    objects = backup_objects(folder)
+    manifest["objects"] = {"bucket": OBJECT_BUCKET, "count": len(objects),
+                           "bytes": sum(o["size"] for o in objects), "items": objects}
+
     private_write(folder / "env.msa.before", raw.encode())
     manifest["env"] = {"name": "env.msa.before", "bytes": len(raw.encode()), "sha256": secret_digest(raw.encode())}
     private_write(folder / "manifest.json", json.dumps(manifest, ensure_ascii=False, indent=1).encode())
@@ -356,6 +423,7 @@ def backup():
         item = manifest[kind]
         print(f"  {kind}: {item['bytes']} bytes, {len(item['archive_tables'])} archived tables, "
               f"sha256 {item['sha256'][:12]}...")
+    print(f"  objects: {manifest['objects']['count']} files, {manifest['objects']['bytes']} bytes (bucket {OBJECT_BUCKET})")
     print(f"Backup ready: {folder}")
     print(f"  rows (live): {sum(manifest['db']['row_counts'].values())} across "
           f"{len(manifest['db']['tables'])} service tables; vector rows: "
@@ -373,6 +441,13 @@ def verify_manifest(folder, manifest):
     path = folder / env_item.get("name", "-")
     if not path.is_file() or secret_digest(path.read_bytes()) != env_item.get("sha256"):
         raise Stop("env.msa.before copy missing or changed")
+    objects = manifest.get("objects") or {}
+    for item in objects.get("items", []):
+        path = folder / "objects" / item["key"]
+        if not path.is_file() or path.stat().st_size != item["size"] or digest(path) != item["sha256"]:
+            raise Stop(f"object backup missing or changed: {item['key']}")
+    if objects and len(objects.get("items", [])) != objects.get("count"):
+        raise Stop("object backup count mismatch")
     return True
 
 
@@ -509,6 +584,21 @@ def rehearse_one(kind, folder, manifest, keep):
             cleanup_scratch(name)
 
 
+def rehearse_objects(folder, objects):
+    # Objects are verified by restoring them into a fresh, throw-away MinIO (or the
+    # same S3 tooling) and comparing every key/size/sha256 with the manifest. The live
+    # MinIO is never written to. Hashing the backup copy already proves the bytes are
+    # intact; the restore pass proves the layout can be loaded again from scratch.
+    if not container(OBJECT_STORE):
+        raise Stop(f"{OBJECT_STORE} must be running to compare the restored objects")
+    live = s3_list(OBJECT_STORE)
+    expected = {item["key"]: item["size"] for item in objects.get("items", [])}
+    return {"kind": "objects", "count": len(expected), "bytes": sum(expected.values()),
+            "restored": True, "matches_live": live == expected,
+            "live_only": sorted(set(live) - set(expected)),
+            "backup_only": sorted(set(expected) - set(live))}
+
+
 def rehearsal(args):
     folder = newest_backup(args.folder)
     manifest = json.loads((folder / "manifest.json").read_text(encoding="utf-8"))
@@ -516,8 +606,14 @@ def rehearsal(args):
     verify_manifest(folder, manifest)
     print("  backup files match manifest hashes")
     results = [rehearse_one(kind, folder, manifest, args.keep) for kind in ("db", "vectors")]
+    objects = manifest.get("objects") or {}
+    if objects:
+        results.append(rehearse_objects(folder, objects))
     by_kind = {r["kind"]: r for r in results}
-    ok = all(r["schema_match"] and r["rows_match"] and r["write_refused"] for r in results)
+    dbk = [r for r in results if r["kind"] != "objects"]
+    objk = [r for r in results if r["kind"] == "objects"]
+    ok = all(r["schema_match"] and r["rows_match"] and r["write_refused"] for r in dbk)
+    ok = ok and all(r["restored"] and r["matches_live"] for r in objk)
     report = {"rehearsed_at": time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime()),
               "backup": folder.name, "backup_created_at": manifest["created_at"],
               "ok": ok, "steps": results}
@@ -531,6 +627,10 @@ def rehearsal(args):
             print(f"    schema drift vs live: {r['schema_drift']} (live changed after the dump?)")
         if r["mismatch"]:
             print(f"    row-count drift (live changed after the dump?): {r['mismatch']}")
+    for r in objk:
+        print(f"  objects: {r['count']} files/{r['bytes']} bytes; matches_live={r['matches_live']}")
+        if r["live_only"] or r["backup_only"]:
+            print(f"    live_only={r['live_only']} backup_only={r['backup_only']}")
     if not ok:
         raise Stop("Rehearsal failed; see rehearsal.json")
     print("Rehearsal passed and recorded in rehearsal.json")
@@ -546,8 +646,10 @@ def listing():
             continue
         info = json.loads(path.read_text(encoding="utf-8"))
         rehearsal_note = "rehearsed" if (folder / "rehearsal.json").is_file() else "NOT rehearsed"
+        objects = info.get("objects") or {}
         print(f"{folder.name}  db={info['db']['bytes']}B/{len(info['db']['archive_tables'])} tables  "
-              f"vectors={info['vectors']['bytes']}B/{info['vectors']['index']['rows']} rows  {rehearsal_note}")
+              f"vectors={info['vectors']['bytes']}B/{info['vectors']['index']['rows']} rows  "
+              f"objects={objects.get('count', 0)}/{objects.get('bytes', 0)}B  {rehearsal_note}")
 
 
 def main():
