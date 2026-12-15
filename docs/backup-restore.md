@@ -72,11 +72,14 @@ bash scripts/msa-local.sh backups    # 목록 + 리허설 여부
 | --- | --- |
 | `database.dump` | `pg_dump -Fc`(압축), `public` 제외(모놀리스 cutover 잔여 스키마), PK/UNIQUE 유지 |
 | `vectors.dump` | `pg_dump -Fc -t public.chunk_embedding` (지식 베이스 인덱스 + 프로필 id) |
+| `objects/<key>` | **문서 원본**(PDF/xlsx). 최신 dev는 로컬 원본을 MinIO `weave-dev-files`에 저장하므로 함께 백업한다. `s3 cp`로 키 구조 그대로 복사하고 개별 크기·SHA-256을 manifest에 기록 |
 | `env.msa.before` | `.env.msa` 원본(비밀값). manifest에는 **키 있는 다이제스트**만 |
-| `manifest.json` | 시각, PG 메이저/이미지, `system_identifier`, 테이블 목록, **행 수**, **스키마 지문**(컬럼·인덱스), 벡터 프로필/행 수, 파일 SHA-256 |
-| `rehearsal.json` | 리허설 결과(스키마·행 수 일치, 쓰기 거부, 소요시간) |
+| `manifest.json` | 시각, PG 메이저/이미지, `system_identifier`, 테이블 목록, **행 수**, **스키마 지문**(컬럼·인덱스), 벡터 프로필/행 수, **objects 목록(키·크기·SHA-256)**, 파일 SHA-256 |
+| `rehearsal.json` | 리허설 결과(스키마·행 수 일치, 쓰기 거부, objects 라이브 일치, 소요시간) |
 
-실행 중인 스택은 멈추지 않는다(`pg_dump`는 MVCC 스냅샷을 사용). 백업 파일 해시는 manifest로 변조 감지가 가능하다.
+실행 중인 스택은 멈추지 않는다(`pg_dump`는 MVCC 스냅샷, MinIO 객체는 읽기 전용 `s3 cp`). 백업 파일·객체 해시는 manifest로 변조 감지가 가능하다. MinIO 접근은 `localstack/localstack:3.8` 이미지의 `aws` CLI를 일회용 컨테이너(`--network container:weave-msa-minio`)로 띄워 사용하며, 자격증명은 `.env.msa`의 `MINIO_ROOT_USER/PASSWORD`(없으면 compose 기본값)를 프로세스 안에서만 쓴다.
+
+> 원본 객체가 없으면 지식 베이스 인덱스는 복원할 수 없고 재임베딩(유료·시간)도 불가능하다. 그래서 DB·벡터와 함께 **objects도 매 백업에 포함**된다. 현재 원본이 0개면 objects 항목은 빈 목록이 된다.
 
 ## 5. 로컬: 복구 리허설 (구현됨)
 
@@ -94,6 +97,7 @@ bash scripts/msa-local.sh rehearsal --keep     # 실패 분석 시 임시 컨테
 4. **행 수 일치**: 백업 시점 행 수와 복원본 행 수(백업 이후 라이브에 데이터가 추가됐다면 실패 — 스키마·해시 일치가 핵심이므로 새 백업으로 재실행)
 5. **읽기 전용 강제**: `SET default_transaction_read_only=on` 상태에서 쓰기가 거부되어야 함(데모/드릴 복구본은 조회 전용)
 6. 벡터 복원본에서 `vector_dims(embedding)` 조회 성공(pgvector 확장·차원 확인)
+7. **objects 일치**: 백업된 원본 객체의 키·크기·SHA-256이 manifest와 같고, 라이브 MinIO의 객체 목록과도 일치(백업 이후 추가·삭제된 객체는 drift로 보고)
 
 임시 컨테이너·네트워크·볼륨은 `weave.local.check` 라벨로 만들고 **자동 삭제**한다. 라이브 DB·볼륨은 건드리지 않으며, 실패해도 라이브 상태를 초기화하지 않는다.
 
@@ -161,7 +165,25 @@ aws rds restore-db-instance-to-point-in-time \
 | 발견한 문제·조치 | 첫 실측에서 5건 수정: (1) `system_identifier` 조회를 `pg_control_system()`으로, (2) PG18 덤프를 PG16 사이드카로 열던 문제 → 메이저별 이미지, (3) pg18 데이터 경로 마운트, (4) `-qAt` 정렬 출력·`SET;CREATE` 미적용 → `-qtA`·`PGOPTIONS`, (5) `public` 제외 스키마를 드리프트로 오판 → manifest에 스키마 기록 |
 | 결론(RTO 추정, 개선 항목) | 스크립트 복원 경로 정상. 이 수치는 소량 픽스처 기준이므로 **운영 규모 RTO는 운영 리허설(§8-2)에서 측정**해야 한다 |
 
-### 8-2. 운영 리허설 (미실행 — 승인 후)
+### 8-2. 로컬 리허설 2회차 — 최신 dev(MinIO 원본 포함) 기준 (실행 완료)
+
+| 항목 | 값 |
+| --- | --- |
+| 리허설 일시 / 담당 | 2026-12-15 09:12 KST / 로컬 MSA 스크립트(`msa-local.sh rehearsal`) |
+| 대상 백업 | `.msa-backups/20261215-091236-q0rw3ojo` (DB 49,834B·7테이블·1,186행, 벡터 80,713B·400행, **원본 객체 2개·27B**) |
+| 환경 | 최신 `origin/dev` — PostgreSQL은 일회용 컨테이너, 원본은 MinIO `weave-dev-files` |
+| 백업 파일 검증 | manifest SHA-256 일치(덤프·벡터·객체) |
+| DB 복원 소요 시간 | 임시 기동 1.39s + `pg_restore` 0.10s |
+| 지식 베이스 복원 소요 시간 | 임시 기동 1.48s + `pg_restore` 0.20s |
+| 행 수 일치 | 서비스 DB 1,186/1,186, 벡터 400/400 |
+| 스키마 일치 | 컬럼·인덱스 전부 일치(`schema_match: true`) |
+| 읽기 전용 강제 | 쓰기 거부 확인(`write_refused: true`) |
+| 원본 객체 일치 | 2/2, 키·크기·SHA-256 일치, 라이브 MinIO 목록과도 일치(`matches_live: true`, drift 없음) |
+| 변조 감지 | 덤프 1바이트 변경·원본 객체 1바이트 변경 모두 해시 불일치로 중단 확인 |
+| 발견한 문제·조치 | 최신 dev의 로컬 S3→**MinIO 전환(#132)**으로 원본 PDF/xlsx가 백업 대상에서 빠져 있던 갭을 발견 → `objects/` 백업·개별 해시·리허설 대조 추가 |
+| 결론(RTO 추정, 개선 항목) | 최신 dev 기준 DB·벡터·원본 모두 백업/검증 경로 정상 |
+
+### 8-3. 운영 리허설 (미실행 — 승인 후)
 
 | 항목 | 값 |
 | --- | --- |

@@ -193,15 +193,17 @@ bash scripts/msa-local.sh stop
 
 ## STEP 8. 백업과 복구 리허설
 
-중요한 변경 전이나 정기적으로 서비스 DB·지식베이스 벡터·임베딩 설정을 백업하고, 최근 백업이 실제로 복원되는지 확장합니다. 자세한 대상·검증 항목은 [백업·복구 가이드](backup-restore.md)를 따릅니다.
+중요한 변경 전이나 정기적으로 서비스 DB·지식베이스 벡터·문서 원본·임베딩 설정을 백업하고, 최근 백업이 실제로 복원되는지 확인합니다. 자세한 대상·검증 항목은 [백업·복구 가이드](backup-restore.md)를 따릅니다.
 
 ```bash
-bash scripts/msa-local.sh backup     # .msa-backups/<시각>/ 에 DB·벡터·.env.msa·manifest 저장
+bash scripts/msa-local.sh backup     # .msa-backups/<시각>/ 에 DB·벡터·원본(MinIO objects)·.env.msa·manifest 저장
 bash scripts/msa-local.sh rehearsal  # 임시 PG 컨테이너에 복원→스키마·행 수·읽기 전용 검증→자동 정리
 bash scripts/msa-local.sh backups    # 목록과 리허설 여부
 ```
 
 실행 중인 스택을 멈추지 않으며, 임시 컨테이너는 자동 삭제됩니다. 리허설은 백업 시점의 스키마·행 수와 대조하므로 백업 이후 새 데이터가 생겼으면 실패할 수 있습니다. 이 때는 라이브를 초기화하지 말고 새 백업으로 다시 실행합니다. `.msa-backups/`는 비밀값을 포함하므로 공유하지 않습니다.
+
+문서 원본(PDF/엑셀)은 최신 dev에서 MinIO(`weave-msa-minio`, 버킷 `weave-dev-files`)에 있으므로 백업이 함께 `objects/<key>`로 저장하고 리허설에서 키·크기·SHA-256을 대조합니다. MinIO가 실행 중이어야 `backup`이 동작합니다.
 
 ## 오류 해결 가이드
 
