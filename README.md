@@ -197,7 +197,7 @@ docker exec weave-localstack awslocal sqs get-queue-attributes \
 ./scripts/msa-local.sh logs change-service   # 서비스 로그
 ./scripts/msa-local.sh check      # gateway를 통해 서비스 4개에 닿는지 확인
 ./scripts/msa-local.sh accounts   # 서비스별 DB 계정이 생기기 전에 만든 데이터에 계정·권한 적용(데이터 유지)
-./scripts/msa-local.sh backup     # 서비스 DB·지식베이스 벡터·임베딩 설정 백업(.msa-backups, Git 제외)
+./scripts/msa-local.sh backup     # 서비스 DB·지식베이스 벡터·문서 원본(MinIO)·임베딩 설정 백업(.msa-backups, Git 제외)
 ./scripts/msa-local.sh rehearsal  # 최근 백업을 일회용 DB로 복원해 복구 검증(자동 정리) · backups로 목록
 ./scripts/msa-local.sh stop       # 끄기 (데이터 유지). reset은 데이터까지 삭제
 ```

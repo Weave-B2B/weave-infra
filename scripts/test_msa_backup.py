@@ -196,5 +196,95 @@ class WritePermissionsTests(unittest.TestCase):
             self.assertEqual(path.stat().st_mode & 0o777, 0o600)
 
 
+class ObjectBackupTests(unittest.TestCase):
+    """Document originals (MinIO after the dev S3 switch) must be backed up and checked."""
+
+    def test_object_credentials_use_compose_defaults_without_leaking(self):
+        with tempfile.TemporaryDirectory() as td:
+            env = Path(td) / ".env.msa"
+            env.write_text("POSTGRES_DB=weave\n")
+            with patch.object(m, "ENV", env):
+                creds = m.object_credentials()
+        self.assertEqual(creds, {"access": "weave-local", "secret": "weave-local-secret"})
+
+    def test_object_credentials_read_env_file_only(self):
+        with tempfile.TemporaryDirectory() as td:
+            env = Path(td) / ".env.msa"
+            env.write_text("MINIO_ROOT_USER='u1'\nMINIO_ROOT_PASSWORD='p1'\nLLM_API_KEY=secret\n")
+            with patch.object(m, "ENV", env):
+                creds = m.object_credentials()
+        self.assertEqual(creds, {"access": "u1", "secret": "p1"})
+
+    def test_s3_tool_shares_live_minio_network_and_does_not_echo_secret(self):
+        args = m.s3_tool_args("weave-msa-minio", mount=Path("/tmp/out"))
+        self.assertIn("container:weave-msa-minio", args)
+        self.assertIn(f"{Path('/tmp/out')}:/out", args)
+        self.assertIn("--endpoint-url=http://127.0.0.1:9000", args)
+        self.assertNotIn("weave-local-secret", " ".join(args[args.index("--entrypoint"):]))
+
+    def test_verify_manifest_detects_changed_object(self):
+        with tempfile.TemporaryDirectory() as td:
+            folder = Path(td)
+            (folder / "database.dump").write_bytes(b"db")
+            (folder / "vectors.dump").write_bytes(b"vec")
+            (folder / "env.msa.before").write_bytes(b"SECRET=1\n")
+            obj = folder / "objects" / "documents" / "p1" / "original.pdf"
+            obj.parent.mkdir(parents=True)
+            obj.write_bytes(b"PDF-BYTES-001")
+            manifest = {
+                "db": {"name": "database.dump", "bytes": 2, "sha256": m.digest(folder / "database.dump")},
+                "vectors": {"name": "vectors.dump", "bytes": 3, "sha256": m.digest(folder / "vectors.dump")},
+                "env": {"name": "env.msa.before", "bytes": 9,
+                        "sha256": m.secret_digest((folder / "env.msa.before").read_bytes())},
+                "objects": {"count": 1, "bytes": 13, "items": [
+                    {"key": "documents/p1/original.pdf", "size": 13, "sha256": m.digest(obj)}]},
+            }
+            self.assertTrue(m.verify_manifest(folder, manifest))
+            obj.write_bytes(b"PDF-BYTES-002")
+            with self.assertRaises(m.Stop):
+                m.verify_manifest(folder, manifest)
+
+    def test_backup_objects_hashes_and_sizes_each_file(self):
+        with tempfile.TemporaryDirectory() as td:
+            folder = Path(td)
+            key = "documents/p1/original.pdf"
+            data = b"PDF-BYTES-001"
+
+            def fake_get(container, obj_key, out_dir, bucket=None):
+                target = out_dir / obj_key
+                target.parent.mkdir(parents=True, exist_ok=True)
+                target.write_bytes(data)
+
+            with patch.object(m, "container", return_value=True), \
+                    patch.object(m, "s3_list", return_value={key: len(data)}), \
+                    patch.object(m, "s3_get", side_effect=fake_get):
+                manifest = m.backup_objects(folder)
+            self.assertEqual(manifest, [{"key": key, "size": len(data), "sha256": m.digest(folder / "objects" / key)}])
+
+    def test_backup_objects_rejects_wrong_size(self):
+        with tempfile.TemporaryDirectory() as td:
+            folder = Path(td)
+
+            def fake_get(container, obj_key, out_dir, bucket=None):
+                target = out_dir / obj_key
+                target.parent.mkdir(parents=True, exist_ok=True)
+                target.write_bytes(b"short")
+
+            with patch.object(m, "container", return_value=True), \
+                    patch.object(m, "s3_list", return_value={"k": 100}), \
+                    patch.object(m, "s3_get", side_effect=fake_get):
+                with self.assertRaises(m.Stop):
+                    m.backup_objects(folder)
+
+    def test_rehearse_objects_reports_drift(self):
+        objects = {"items": [{"key": "a", "size": 1, "sha256": "x"}, {"key": "b", "size": 2, "sha256": "y"}]}
+        with patch.object(m, "container", return_value=True), \
+                patch.object(m, "s3_list", return_value={"a": 1, "c": 3}):
+            result = m.rehearse_objects(Path("/x"), objects)
+        self.assertFalse(result["matches_live"])
+        self.assertEqual(result["live_only"], ["c"])
+        self.assertEqual(result["backup_only"], ["b"])
+
+
 if __name__ == "__main__":
     unittest.main()
