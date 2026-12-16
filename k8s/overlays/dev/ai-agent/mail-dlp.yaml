@@ -1,0 +1,33 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: weave-ai-agent
+spec:
+  template:
+    spec:
+      securityContext:
+        fsGroup: 2000
+      volumes:
+        - name: ner-client
+          secret:
+            secretName: zipper-ner-client-api-tls
+            # OFF에서도 API가 기동 가능하다. ON에서 파일 누락 시 분류기가 전송을 보류한다.
+            optional: true
+            defaultMode: 0440
+            items:
+              - {key: ca.crt, path: ca.crt}
+              - {key: tls.crt, path: tls.crt}
+              - {key: tls.key, path: tls.key}
+      containers:
+        - name: ai-agent
+          env:
+            - name: DLP_ENABLED
+              valueFrom:
+                configMapKeyRef: {name: weave-mail-dlp-config, key: DLP_ENABLED}
+            - name: DLP_NER_TLS_DIR
+              valueFrom:
+                configMapKeyRef: {name: weave-mail-dlp-config, key: DLP_NER_TLS_DIR}
+          volumeMounts:
+            - name: ner-client
+              mountPath: /run/ner-client
+              readOnly: true
