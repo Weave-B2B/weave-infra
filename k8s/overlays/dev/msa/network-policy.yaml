@@ -77,15 +77,15 @@ spec:
       ports:
         - { protocol: TCP, port: 8080 }
 ---
-# 5) change-service → ai-agent 분석 요청 (AI_SERVER_BASE_URL)
+# 5) change-service → ai-agent 분석 요청, project-service → ai-agent 문서 등록 판단 (AI_SERVER_BASE_URL, #144)
 apiVersion: networking.k8s.io/v1
 kind: NetworkPolicy
 metadata:
   name: allow-change-egress-to-ai-agent
 spec:
   podSelector:
-    matchLabels:
-      app.kubernetes.io/name: change-service
+    matchExpressions:
+      - { key: app.kubernetes.io/name, operator: In, values: [change-service, project-service] }
   policyTypes: ["Egress"]
   egress:
     - to:

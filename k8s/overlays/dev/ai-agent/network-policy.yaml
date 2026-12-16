@@ -108,8 +108,8 @@ spec:
             matchLabels:
               kubernetes.io/metadata.name: weave-dev-msa
           podSelector:
-            matchLabels:
-              app.kubernetes.io/name: change-service
+            matchExpressions: # change: 분석 요청, project: 문서 등록 판단 (#144)
+              - { key: app.kubernetes.io/name, operator: In, values: [change-service, project-service] }
       ports:
         - { protocol: TCP, port: 8000 }
 ---
