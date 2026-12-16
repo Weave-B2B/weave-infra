@@ -186,7 +186,8 @@ services:
       S3_RESULT_BUCKET: weave-dev-files
       # MSA 로컬은 키 없이 화면 흐름을 확인하도록 기본값을 둔다
       AGENT_MODE: ${AI_AGENT_MODE:-fixture}
-      AGENT1_PROMPT_VERSION: a1-draft-v4
+      AGENT1_PROMPT_VERSION: a1-draft-v5
+      AGENT1_LEGACY_ITEM_TYPES: "false"
       LLM_PROVIDER: ${AI_LLM_PROVIDER:-fake}
       LLM_MODEL: ${AI_LLM_MODEL:-gpt-6-luna}
       LLM_MAX_TOKENS: "${AI_LLM_MAX_TOKENS:-4096}"
