@@ -25,3 +25,10 @@ configMapGenerator:
   - name: weave-ai-agent-config
     envs:
       - config.env
+  # 메일 분류 설정 변경 시 API만 교체한다.
+  - name: weave-mail-dlp-config
+    envs:
+      - mail-dlp.env
+
+patches:
+  - path: mail-dlp.yaml
