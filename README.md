@@ -1,8 +1,8 @@
 # weave-infra
 
-Weave 실행 환경 설정 저장소. 현재는 **로컬 개발용** Docker Compose만 있다.
+Weave 실행 환경 설정 저장소. 로컬 개발용 Docker Compose와 dev 배포용 Kubernetes 설정을 관리한다.
 
-> 배포용 설정은 아직 없음. `compose.local.yaml`과 `.env.example`의 값(비밀번호 등)을 배포에 그대로 쓰지 말 것.
+> 모놀리스 로컬은 `.env.example` → `.env`, MSA 로컬은 `.env.msa.example` → `.env.msa`를 사용한다. dev 배포는 `k8s/overlays/dev/`의 ConfigMap과 Secret을 사용한다. 로컬 비밀번호를 배포에 사용하지 않는다. Clarifier 설정 위치와 안전한 활성화 순서는 [환경변수·반영 안내](docs/clarifier-env-rollout.md)를 참고한다.
 
 ## 구성
 
