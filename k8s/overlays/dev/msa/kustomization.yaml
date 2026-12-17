@@ -47,3 +47,11 @@ configMapGenerator:
     envs: [common.env, billing.env]
   - name: change-service-config
     envs: [common.env, change.env]
+
+  # billing-service에서 먼저 검증하는 Java agent 경로 필터 설정
+  - name: msa-otel-trace-config
+    files:
+      - otel-config.yaml
+
+patches:
+  - path: billing-otel-patch.yaml
