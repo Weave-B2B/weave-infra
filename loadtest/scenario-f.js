@@ -6,6 +6,8 @@ import { durationSeconds, stagePlan, stageThresholds, tagStage } from './lib/sta
 const api = __ENV.F_API || 'projects'
 const smokeSettings = smokeConfig()
 const startRate = smokeSettings.enabled ? 1 : 5
+// 프로젝트 목록 20 RPS에서 약 2.9초 지연이 겹쳐 사전 할당 50 VU로는 예정 요청을 놓쳤다.
+const preAllocatedVUs = api === 'projects' ? 80 : 50
 
 // 조회 API: 초당 5 → 80건, 각 3분 유지
 const readStages = [
@@ -32,7 +34,7 @@ export const options = {
   setupTimeout: '10m',
   thresholds: {
     ...stageThresholds('throughput', plan),
-    // 설계: dropped_iterations가 생기면 멈춘다. 정한 속도를 노트북이 못 맞춘 것이라 그 뒤 값은 서버 한계가 아니다
+    // 예정 요청을 시작하지 못하면 해당 단계의 목표 요청률을 충족하지 못한 것으로 판정한다.
     dropped_iterations: ['count<1'],
   },
   scenarios: {
@@ -40,7 +42,7 @@ export const options = {
       executor: 'ramping-arrival-rate',
       startRate,
       timeUnit: '1s',
-      preAllocatedVUs: smokeSettings.enabled ? smokeSettings.preAllocatedVUs : 50,
+      preAllocatedVUs: smokeSettings.enabled ? smokeSettings.preAllocatedVUs : preAllocatedVUs,
       maxVUs: smokeSettings.enabled ? smokeSettings.maxVUs : 300,
       stages: fStages,
     },
