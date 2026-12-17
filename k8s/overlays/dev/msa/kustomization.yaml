@@ -35,7 +35,7 @@ images:
     newTag: dev-db8dab3
   - name: change-service
     newName: 054554729280.dkr.ecr.ap-northeast-2.amazonaws.com/weave-change-service
-    newTag: dev-1d1d901
+    newTag: dev-e7573b9
 
 # 서비스마다 공통(common.env) + 서비스별(<서비스>.env). 같은 키는 뒤 파일이 이긴다
 configMapGenerator:
