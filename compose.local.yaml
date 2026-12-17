@@ -53,6 +53,7 @@ x-ai-env: &ai-env
   BACKEND_INTERNAL_TOKEN: ${INTERNAL_SERVICE_TOKEN:-local-internal-token}
   KB_SOURCE: backend
   CALCULATION_MODE: backend
+  AGENT3_PROBE_BATCH_SIZE: "${AI_AGENT3_PROBE_BATCH_SIZE:-1}"
   # 총괄 오케스트레이션(질문·재분석)과 Clarifier
   BACKEND_COORDINATION_ENABLED: "true"
   SUPERVISOR_CLARIFIER_ENABLED: "true"
