@@ -48,10 +48,13 @@ configMapGenerator:
   - name: change-service-config
     envs: [common.env, change.env]
 
-  # billing-service에서 먼저 검증하는 Java agent 경로 필터 설정
+  # 네 서비스 공통 Java agent 경로 필터 설정 (billing 선행 검증 완료)
   - name: msa-otel-trace-config
     files:
       - otel-config.yaml
 
 patches:
   - path: billing-otel-patch.yaml
+  - path: identity-otel-patch.yaml
+  - path: project-otel-patch.yaml
+  - path: change-otel-patch.yaml
