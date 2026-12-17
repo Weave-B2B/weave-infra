@@ -1,0 +1,20 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: project-service
+spec:
+  template:
+    spec:
+      containers:
+        - name: project
+          env:
+            - name: OTEL_CONFIG_FILE
+              value: /etc/otel/otel-config.yaml
+          volumeMounts:
+            - name: otel-trace-config
+              mountPath: /etc/otel
+              readOnly: true
+      volumes:
+        - name: otel-trace-config
+          configMap:
+            name: msa-otel-trace-config
