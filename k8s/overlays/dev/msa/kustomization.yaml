@@ -26,7 +26,7 @@ resources:
 images:
   - name: identity-service
     newName: 054554729280.dkr.ecr.ap-northeast-2.amazonaws.com/weave-identity-service
-    newTag: dev-60f3034
+    newTag: dev-1d1d901
   - name: project-service
     newName: 054554729280.dkr.ecr.ap-northeast-2.amazonaws.com/weave-project-service
     newTag: dev-c1f0e9a
@@ -35,7 +35,7 @@ images:
     newTag: dev-db8dab3
   - name: change-service
     newName: 054554729280.dkr.ecr.ap-northeast-2.amazonaws.com/weave-change-service
-    newTag: dev-34dc274
+    newTag: dev-1d1d901
 
 # 서비스마다 공통(common.env) + 서비스별(<서비스>.env). 같은 키는 뒤 파일이 이긴다
 configMapGenerator:
@@ -47,7 +47,7 @@ configMapGenerator:
     envs: [common.env, billing.env]
   - name: change-service-config
     envs: [common.env, change.env]
-
+    
   # 네 서비스 공통 Java agent 경로 필터 설정 (billing 선행 검증 완료)
   - name: msa-otel-trace-config
     files:
