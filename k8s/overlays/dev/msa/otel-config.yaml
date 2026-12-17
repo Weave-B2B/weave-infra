@@ -1,0 +1,36 @@
+file_format: '1.2'
+
+resource:
+  attributes_list: ${OTEL_RESOURCE_ATTRIBUTES}
+  attributes:
+    - name: service.name
+      value: ${OTEL_SERVICE_NAME}
+
+propagator:
+  composite:
+    - tracecontext:
+    - baggage:
+
+tracer_provider:
+  sampler:
+    rule_based_routing:
+      span_kind: SERVER
+      rules:
+        - action: DROP
+          attribute: url.path
+          pattern: '^/(livez|readyz|actuator/prometheus)$'
+      fallback_sampler:
+        parent_based:
+          root:
+            always_on:
+  processors:
+    - batch:
+        exporter:
+          otlp_http:
+            endpoint: ${OTEL_EXPORTER_OTLP_ENDPOINT}/v1/traces
+
+# Prometheus remains the metrics collection path; no OTLP metrics/log exporters.
+meter_provider:
+  readers: []
+logger_provider:
+  processors: []
