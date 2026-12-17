@@ -3,17 +3,22 @@ apiVersion: apps/v1
 kind: Deployment
 metadata:
   name: identity-service
+  annotations:
+    # Argo CD가 wave 번호 순서로 적용하고, 앞 wave가 Healthy(새 Pod Ready, 기존 Pod 정리)가 된 뒤 다음으로 넘어간다
+    # 여러 서비스가 한 커밋에 바뀌어도 identity(1) → project(2) → change(3) → billing(4) 순서로 하나씩 교체된다
+    argocd.argoproj.io/sync-wave: "1"
 spec:
   # replicas는 HPA가 정한다. 여기에 적으면 apply할 때마다 HPA 값을 덮어쓴다
   revisionHistoryLimit: 5
   strategy:
     type: RollingUpdate
-    # 기존 Pod를 먼저 내리고 새 Pod를 띄운다. 노드(t3.medium 3대) 메모리 여유가 없어 새 Pod를 하나 더 띄우는 방식(maxSurge 1)은
-    # 서비스 4개가 동시에 배포될 때 Pending에 걸린다 (2026-12-02 확인). 배포 때마다 서비스별로 잠깐(기동 1~2분) 끊긴다
-    # 노드 여유가 생기면 maxSurge: 1, maxUnavailable: 0으로 되돌린다
+    # 새 Pod가 Ready가 된 뒤에 기존 Pod를 내린다 (무중단). 교체 중에만 Pod가 잠깐 2개가 된다
+    # 서비스 4개가 한꺼번에 바뀌어도 sync-wave(위)로 하나씩 교체되므로, 추가로 필요한 메모리는 새 Pod 1개분이다
+    # 자리가 없어 새 Pod가 Pending이어도 기존 Pod가 계속 요청을 받는다 (maxUnavailable 0)
+    # (이전: maxSurge 0·maxUnavailable 1. 동시 배포 때 Pending을 피하려고 기존 Pod를 먼저 내려 배포마다 약 40초~2분 끊겼다)
     rollingUpdate:
-      maxSurge: 0
-      maxUnavailable: 1
+      maxSurge: 1
+      maxUnavailable: 0
   selector:
     matchLabels:
       app.kubernetes.io/name: identity-service
@@ -38,6 +43,20 @@ spec:
               app.kubernetes.io/name: identity-service
           matchLabelKeys:
             - pod-template-hash
+      # 가능하면 Prometheus가 있는 노드(2c, 저장소 때문에 고정)를 피한다. 배포 중 새 Pod가 그 노드에 몰리지 않게 한다
+      # preferred라 자리가 없으면 그 노드에도 뜬다 (배포를 막지 않는다)
+      affinity:
+        podAntiAffinity:
+          preferredDuringSchedulingIgnoredDuringExecution:
+            - weight: 100
+              podAffinityTerm:
+                topologyKey: kubernetes.io/hostname
+                namespaceSelector:
+                  matchLabels:
+                    kubernetes.io/metadata.name: monitoring
+                labelSelector:
+                  matchLabels:
+                    operator.prometheus.io/name: weave-monitoring-kube-prom-prometheus
       containers:
         - name: identity
           image: identity-service # overlay의 images에서 ECR 주소(weave-identity-service)와 태그로 바꾼다
