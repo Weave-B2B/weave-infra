@@ -194,7 +194,9 @@ services:
     environment:
       <<: *ai-env
       WORKER_QUEUES: index,analysis
-      WORKER_CONCURRENCY: "2"
+      WORKER_CONCURRENCY: "${AI_WORKER_CONCURRENCY:-4}"
+      WORKER_INDEX_CONCURRENCY: "${AI_WORKER_INDEX_CONCURRENCY:-1}"
+      WORKER_ANALYSIS_CONCURRENCY: "${AI_WORKER_ANALYSIS_CONCURRENCY:-3}"
     depends_on:
       ai:
         condition: service_healthy
