@@ -29,13 +29,13 @@ images:
     newTag: dev-1d1d901
   - name: project-service
     newName: 054554729280.dkr.ecr.ap-northeast-2.amazonaws.com/weave-project-service
-    newTag: dev-c1f0e9a
+    newTag: dev-4ede156
   - name: billing-service
     newName: 054554729280.dkr.ecr.ap-northeast-2.amazonaws.com/weave-billing-service
     newTag: dev-db8dab3
   - name: change-service
     newName: 054554729280.dkr.ecr.ap-northeast-2.amazonaws.com/weave-change-service
-    newTag: dev-e8f026f
+    newTag: dev-4ede156
 
 # 서비스마다 공통(common.env) + 서비스별(<서비스>.env). 같은 키는 뒤 파일이 이긴다
 configMapGenerator:
