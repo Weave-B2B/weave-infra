@@ -6,8 +6,7 @@ import { durationSeconds, stagePlan, stageThresholds, tagStage } from './lib/sta
 const api = __ENV.F_API || 'projects'
 const smokeSettings = smokeConfig()
 const startRate = smokeSettings.enabled ? 1 : 5
-// 프로젝트 목록 20 RPS에서 약 2.9초 지연이 겹쳐 사전 할당 50 VU로는 예정 요청을 놓쳤다.
-const preAllocatedVUs = api === 'projects' ? 80 : 50
+const preAllocatedVUs = 300
 
 // 조회 API: 초당 5 → 80건, 각 3분 유지
 const readStages = [
