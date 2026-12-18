@@ -30,7 +30,6 @@ x-ai-env: &ai-env
   S3_RESULT_BUCKET: weave-dev-files
   # 실제 모델 분석(llm). 키 없이 화면 흐름만 볼 때는 .env에서 AI_AGENT_MODE=fixture
   AGENT_MODE: ${AI_AGENT_MODE:-llm}
-  AGENT1_PROMPT_VERSION: a1-draft-v5
   AGENT1_LEGACY_ITEM_TYPES: "false"
   LLM_PROVIDER: openai
   LLM_MODEL: ${AI_LLM_MODEL:-gpt-6-luna}
