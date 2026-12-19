@@ -31,6 +31,27 @@ class MailDlpConfigTest(unittest.TestCase):
         self.assertNotIn("zipper-ner-client-api-tls", worker)
         self.assertNotIn(flags["DLP_ENABLED"]["name"], worker)
         rule = docs["NetworkPolicy", "allow-mail-ner-egress"]["spec"]["egress"][0]
+        worker_spec = docs["Deployment", "weave-ai-agent-worker"]["spec"]["template"]["spec"]
+        worker_secret = next(v for v in worker_spec["volumes"] if v["name"] == "ner-client")["secret"]
+        self.assertEqual(worker_secret["secretName"], "zipper-ner-client-worker-tls")
+        self.assertEqual(worker_secret["defaultMode"], 0o440)
+        self.assertEqual(worker_spec["securityContext"]["fsGroup"], 2000)
+        worker_mount = next(v for v in worker_spec["containers"][0]["volumeMounts"] if v["name"] == "ner-client")
+        self.assertEqual(worker_mount, mount)
+        policy = docs["NetworkPolicy", "allow-worker-ner-egress"]["spec"]
+        self.assertEqual(policy["podSelector"], {"matchLabels": {"app.kubernetes.io/name": "weave-ai-agent-worker"}})
+        self.assertEqual(policy["egress"], [rule])
+        for pod in (api, worker_spec):
+            sources = pod["containers"][0]["envFrom"]
+            name = next(e["configMapRef"]["name"] for e in sources if "configMapRef" in e)
+            data = docs["ConfigMap", name]["data"]
+            self.assertRegex(data["DLP_PILOT_SHA256"], "^[0-9a-f]{64}$")
+            self.assertNotIn("DLP_PRIVATE_TERMS", data)
+            for purpose in ("AGENT1", "AGENT2", "AGENT3", "EMBEDDING", "PDF"):
+                self.assertIn(data[f"DLP_{purpose}_ENABLED"], ("true", "false"))
+                self.assertNotIn(f"DLP_{purpose}_PROJECTS", data)
+            if data["DLP_AGENT2_ENABLED"] == "true" or data["DLP_PDF_ENABLED"] == "true":
+                self.assertEqual(data["DLP_EMBEDDING_ENABLED"], "true")
         self.assertEqual(len(rule["to"]), 1)
         self.assertEqual(rule["to"][0]["podSelector"]["matchLabels"],
                          {"app.kubernetes.io/name": "zipper-ner"})
