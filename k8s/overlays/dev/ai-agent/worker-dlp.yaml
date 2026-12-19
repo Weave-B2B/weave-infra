@@ -1,0 +1,25 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: weave-ai-agent-worker
+spec:
+  template:
+    spec:
+      securityContext:
+        fsGroup: 2000
+      volumes:
+        - name: ner-client
+          secret:
+            secretName: zipper-ner-client-worker-tls
+            optional: true
+            defaultMode: 0440
+            items:
+              - {key: ca.crt, path: ca.crt}
+              - {key: tls.crt, path: tls.crt}
+              - {key: tls.key, path: tls.key}
+      containers:
+        - name: worker
+          volumeMounts:
+            - name: ner-client
+              mountPath: /run/ner-client
+              readOnly: true

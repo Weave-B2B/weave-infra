@@ -32,3 +32,4 @@ configMapGenerator:
 
 patches:
   - path: mail-dlp.yaml
+  - path: worker-dlp.yaml
