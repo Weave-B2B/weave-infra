@@ -2,6 +2,8 @@
 
 모놀리스(`weave-dev-backend`)를 대신하는 MSA 서비스 4개입니다. 이미지는 weave-msa 레포 CI가 서비스별 ECR 저장소(`weave-<서비스>`)에 올립니다.
 
+2026-12-02 전환을 마쳤고, 지금은 이 서비스 4개가 dev 백엔드입니다. 아래 [전환 순서](#전환-순서)는 전환 기록이자 다시 전환할 때 따를 순서입니다. 평소 운영에 필요한 내용은 [운영 설정](#운영-설정)에 있습니다.
+
 | 리소스 | 주소(클러스터 안) | 하는 일 |
 |---|---|---|
 | `identity-service` | `http://identity-service.weave-dev-msa:8080` | 로그인·JWT 발급(RS256)·JWKS·회사·구성원·감사, 메일(SMTP) |
@@ -16,10 +18,54 @@ k8s/overlays/dev/msa/
   common.env, <서비스>.env   설정 (모놀리스 config.env를 서비스별로 나눔)
   external-secret.yaml      weave-msa-common(DB_URL, weave/dev/backend) + 서비스별 <서비스>-service-secret(weave/dev/msa/<서비스>)
   network-policy.yaml       ALB→서비스, 서비스 간, RDS, ai-agent 양방향, SMTP, Alloy
-  ingress.yaml              서비스별 Ingress 4개 (같은 ALB 그룹, group.order로 경로 우선순위)
+  ingress.yaml              Ingress 5개: 서비스별 4개 + project 우선 규칙 1개 (같은 ALB 그룹, group.order로 경로 우선순위)
+  otel-config.yaml          트레이스 필터: 헬스체크·메트릭 수집 요청은 트레이스를 남기지 않는다
+  <서비스>-otel-patch.yaml   서비스마다 otel-config.yaml을 붙이는 패치
 ```
 
 확인(클러스터를 바꾸지 않음): `kubectl kustomize k8s/overlays/dev/msa`
+
+## 운영 설정
+
+### 배포 방식
+
+- 새 Pod가 Ready가 된 뒤 기존 Pod를 내립니다(`maxSurge: 1`, `maxUnavailable: 0`). 새 Pod가 Pending이거나 기동에 실패해도 기존 Pod가 계속 요청을 받습니다. (이전에는 기존 Pod를 먼저 내려 배포마다 약 40초~2분 끊겼습니다.)
+- Argo CD sync-wave로 identity(1) → project(2) → change(3) → billing(4) 순서로 하나씩 교체합니다. 앞 서비스가 Healthy가 된 뒤 다음으로 넘어가므로, 배포 중 추가로 필요한 메모리는 새 Pod 1개분입니다.
+- 새 Pod는 가능하면 Prometheus가 있는 노드를 피합니다(preferred anti-affinity). 자리가 없으면 그 노드에도 뜹니다.
+- 종료할 때는 ALB가 대상을 빼는 동안(preStop 10초) 요청을 더 받고, 최대 60초 안에 정상 종료합니다.
+- 롤백 절차는 [argocd README](../../../../argocd/README.md#롤백)에 있습니다.
+
+### 자원
+
+| 서비스 | requests (CPU / 메모리) | limits (메모리) | sync-wave |
+|---|---|---|---|
+| identity | 100m / 512Mi | 768Mi | 1 |
+| project | 100m / 640Mi | 1Gi | 2 |
+| change | 100m / 640Mi | 1Gi | 3 |
+| billing | 100m / 512Mi | 768Mi | 4 |
+
+- JVM heap은 memory limit의 75%입니다(이미지의 `-XX:MaxRAMPercentage=75.0`). CPU limit은 두지 않습니다.
+- HPA는 최소 1·최대 1입니다. 노드 메모리 여유가 생기면 최대 2로 되돌립니다([이유](../../../README.md#배포-방식과-자원)).
+
+### 상태 확인 경로
+
+| 확인 | 경로 | 비고 |
+|---|---|---|
+| startup | `/livez` (8080) | 5초 간격, 최대 3분. 첫 기동 때 Flyway가 스키마를 만든다 |
+| liveness | `/livez` (8080) | 10초 간격, 3번 실패하면 재시작 |
+| readiness | `/readyz` (8080) | 5초 간격. ALB 대상 상태 확인도 `/readyz` |
+| 메트릭 | `/actuator/prometheus` (8081) | Prometheus만 수집한다. 외부에 열지 않는다 |
+
+### 외부 경로 (`ingress.yaml`)
+
+- ALB는 group.order가 작은 Ingress의 규칙부터 봅니다: 5 project 우선 규칙(`margin-preview`) → 10 identity → 20 change → 30 billing → 90 project(나머지 `/api/v1/projects/**`).
+- 로컬 MSA 입구(`init/backend-gateway/default.conf`)와 같은 규칙입니다. 한쪽을 고치면 다른 쪽도 고칩니다. 새 API 접두어가 생기면 양쪽에 추가합니다(빠지면 project로 가거나 ALB 기본 응답 404가 됩니다).
+- `/internal/**`, `/.well-known/**`, actuator(8081)는 외부에 노출하지 않습니다.
+- ALB는 CloudFront에서 오는 HTTPS(443) 요청만 받습니다. 공통 annotation(인증서, prefix list 등)은 ALB 그룹 전체 설정이라 Ingress 5개가 모두 같은 값이어야 합니다.
+
+### 트레이스 필터
+
+`otel-config.yaml`을 네 서비스에 붙여(`<서비스>-otel-patch.yaml`) 헬스체크·메트릭 수집 요청(`/livez`, `/readyz`, `/actuator/prometheus`)의 서버 span을 버립니다. 나머지 요청은 그대로 Alloy를 거쳐 Tempo로 갑니다.
 
 ## 전환 순서
 

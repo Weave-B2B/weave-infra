@@ -1,10 +1,58 @@
 # weave-infra
 
-Weave 실행 환경 설정 저장소. 로컬 개발용 Docker Compose와 dev 배포용 Kubernetes 설정을 관리한다.
+Weave 실행 환경 설정 저장소. dev EKS 클러스터와 배포 설정(Kustomize·Argo CD), 관측·알림, 부하 테스트, 로컬 개발용 Docker Compose를 관리한다.
 
 > 모놀리스 로컬은 `.env.example` → `.env`, MSA 로컬은 `.env.msa.example` → `.env.msa`를 사용한다. dev 배포는 `k8s/overlays/dev/`의 ConfigMap과 Secret을 사용한다. 로컬 비밀번호를 배포에 사용하지 않는다. Clarifier 설정 위치와 안전한 활성화 순서는 [환경변수·반영 안내](docs/clarifier-env-rollout.md)를 참고한다.
 
-## 구성
+## 레포 구조
+
+| 위치 | 내용 | 문서 |
+|---|---|---|
+| `eks/` | EKS 클러스터(eksctl), 노드 그룹, 애드온, Load Balancer Controller, External Secrets, IAM 정책 | [eks/README.md](eks/README.md) |
+| `eks/observability/` | Prometheus·Loki·Tempo·Alloy·Grafana, 대시보드, 알림 규칙 | [README](eks/observability/README.md) |
+| `eks/backup/`, `eks/s3/` | 운영 백업 설계, 문서 버킷 CORS | [backup](eks/backup/README.md), [s3](eks/s3/README.md) |
+| `k8s/` | 앱 매니페스트 (Kustomize base + dev overlay) | [k8s/README.md](k8s/README.md) |
+| `k8s/overlays/dev/msa/` | 백엔드 서비스 4개 (identity·project·change·billing) | [README](k8s/overlays/dev/msa/README.md) |
+| `k8s/overlays/dev/ai-agent/` | AI API 서버·워커 | [README](k8s/overlays/dev/ai-agent/README.md) |
+| `argocd/` | Argo CD Application, Image Updater, 롤백 절차 | [argocd/README.md](argocd/README.md) |
+| `github-actions/` | GitHub Actions용 IAM 역할 (OIDC) | [README](github-actions/README.md) |
+| `loadtest/` | dev 부하 테스트 (k6) | [README](loadtest/README.md) |
+| `compose.local-msa.yaml`, `scripts/` | 로컬 MSA 실행과 도우미 스크립트 | [아래](#msa-로컬-실행-composelocal-msayaml), [scripts/README.md](scripts/README.md) |
+| `compose.local.yaml` | 모놀리스 로컬 실행 | [아래](#모놀리스-로컬-실행-composelocalyaml) |
+| `compose.observability.yaml`, `observability/` | 로컬 Prometheus·Grafana | [아래](#로컬-관측-composeobservabilityyaml) |
+| `init/` | 로컬 컨테이너 초기화: S3 버킷·SQS 큐 생성, `vector` 확장, MSA 로컬 입구(nginx) 경로 규칙 | |
+| `docs/` | 안내·절차 문서 | [docs/README.md](docs/README.md) |
+
+## dev 환경
+
+| 항목 | 내용 |
+|---|---|
+| 클러스터 | EKS `weave-shared-eks`(서울). t3.medium 노드 그룹 3개: 일반 2대, AI 전용 1대, 관측 전용 1대. 업무 시간(9to6)에만 띄운다 |
+| 입구 | 브라우저 → CloudFront(`zipercent.cloud`) → ALB `weave-shared-alb`(HTTPS, CloudFront 요청만 받음) → 경로별로 서비스 4개에 나눔 |
+| 앱 | `weave-dev-msa`: identity·project·change·billing / `weave-dev-ai-agent`: AI API 서버·워커 / `weave-dev-backend`: 모놀리스(2026-12-02 MSA 전환 후 되돌리기용) |
+| 데이터 | RDS `weave-dev-db`(서비스 DB), `weave-dev-vector-db`(AI 벡터), S3 문서 버킷, SQS 요청·결과 큐 4개(큐마다 DLQ) |
+| 비밀값 | Secrets Manager → External Secrets Operator → Kubernetes Secret. 값은 Git에 두지 않는다 |
+| 배포 | 앱 레포 dev 머지 → ECR `dev-<SHA>` → Image Updater가 이 레포 `dev`에 태그 커밋 → Argo CD 자동 배포 |
+| 관측·알림 | Prometheus·Loki·Tempo·Grafana. Alertmanager가 평일 업무 시간에 Discord로 알림 |
+| 프론트 | S3 + CloudFront. 이 레포에는 배포용 IAM 역할(`github-actions/`)만 있다 |
+
+## 문서 찾기
+
+| 하려는 것 | 문서 |
+|---|---|
+| 로컬에서 MSA 띄우기 | [MSA 로컬 실행](#msa-로컬-실행-composelocal-msayaml), [docs/msa-local-migration.md](docs/msa-local-migration.md) |
+| 로컬에서 화면·AI 흐름만 확인 | [docs/local-run-guide.md](docs/local-run-guide.md) |
+| dev 설정값(`*.env`) 바꾸기 | [k8s/README.md](k8s/README.md), [MSA](k8s/overlays/dev/msa/README.md), [ai-agent](k8s/overlays/dev/ai-agent/README.md) |
+| 배포 상태 보기·롤백 | [argocd/README.md](argocd/README.md) |
+| 노드·클러스터·IAM 확인 | [eks/README.md](eks/README.md) |
+| 대시보드·로그·알림 | [eks/observability/README.md](eks/observability/README.md) |
+| 부하 테스트 | [loadtest/README.md](loadtest/README.md) |
+| 백업·복구 | [docs/backup-restore.md](docs/backup-restore.md), [eks/backup/README.md](eks/backup/README.md) |
+| 그 밖의 절차 문서 | [docs/README.md](docs/README.md) |
+
+## 모놀리스 로컬 실행 (`compose.local.yaml`)
+
+> dev 백엔드는 2026-12-02부터 MSA다. 개발은 [MSA 로컬 실행](#msa-로컬-실행-composelocal-msayaml)을 기준으로 한다. 모놀리스 로컬은 MSA로 데이터를 옮기기 전의 기존 환경과 [로컬 실행 가이드](docs/local-run-guide.md)에서 쓴다.
 
 | 서비스 | 컨테이너 | 이미지 | 호스트 포트 | 용도 |
 |---|---|---|---|---|
@@ -12,11 +60,13 @@ Weave 실행 환경 설정 저장소. 로컬 개발용 Docker Compose와 dev 배
 | `postgres` | `weave-postgres` | `postgres:18.6` | 5432 | 메인 DB (`weave`) |
 | `vector-db` | `weave-vector-db` | `pgvector/pgvector:0.8.7-pg18` | 5433 | 벡터 검색 DB (`weave_vector`) |
 | `localstack` | `weave-localstack` | `localstack/localstack:3.8` | 4566 | 파일 저장소·메시지 큐 (AWS S3·SQS 대체, 버킷 `weave-dev-files`, 큐 `weave-dev-*`) |
+| `ai` | `weave-ai` | `../weave-ai-agent/Dockerfile`로 빌드 | 8000 | AI API 서버 (`--profile ai`일 때만) |
+| `ai-worker` | `weave-ai-worker` | `ai`와 같은 이미지 | 없음 | SQS 요청 큐 워커 (`--profile ai`일 때만) |
 
 - 백엔드는 `postgres`와 `localstack`의 healthcheck가 통과한 뒤에 시작한다.
 - `localstack`은 기동이 끝나면 `init/localstack/01-create-bucket.sh`로 버킷 `weave-dev-files`를, `02-create-queues.sh`로 SQS 큐를 만든다. 버킷과 큐까지 만들어져야 healthy가 된다.
 - `vector-db`는 최초 기동 때 `init/vector-db/01-extension.sql`로 `vector` 확장을 만든다.
-- 백엔드는 현재 메인 DB에만 연결된다. `vector-db`를 누가 쓸지(백엔드 / AI 서버)는 미정.
+- 백엔드는 메인 DB에만 연결된다. `vector-db`는 AI 서버·워커(`--profile ai`)가 문서 임베딩을 저장하는 데 쓴다.
 
 ## 사전 준비
 
@@ -223,7 +273,9 @@ docker exec weave-localstack awslocal sqs get-queue-attributes \
 | `backend-gateway` | `weave-msa-backend-gateway` | `nginx:1.27-alpine` | 8080 | 로컬 입구(운영 Ingress 역할): 사용자 API `/api/v1`을 서비스 4개에 경로로 나눠 보냄 |
 | `postgres` | `weave-msa-postgres` | `pgvector/pgvector:pg16` | 5432 | 서비스별 스키마(`identity`·`project`·`change`·`billing`)와 서비스별 계정 |
 | `vector-db` | `weave-msa-vector-db` | `pgvector/pgvector:0.8.7-pg18` | 5433 | AI 문서 임베딩 전용 벡터 DB (`weave_vector`) |
-| `localstack` | `weave-msa-localstack` | `localstack/localstack:3.8` | 4566 | S3 버킷 `weave-dev-files`, SQS 큐 `weave-dev-*` |
+| `localstack` | `weave-msa-localstack` | `localstack/localstack:3.8` | 4566 | SQS 큐 `weave-dev-*`. S3 버킷도 만들지만 앱은 MinIO를 쓴다 |
+| `minio` | `weave-msa-minio` | `cgr.dev/chainguard/minio` | 9000(API), 9001(콘솔) | 문서 원본 저장소 (S3 호환, 버킷 `weave-dev-files`). 계정은 compose 기본값이고 `.env.msa`에 `MINIO_ROOT_USER`·`MINIO_ROOT_PASSWORD`를 넣으면 바뀐다 |
+| `minio-init` | `weave-msa-minio-init` | `localstack/localstack:3.8` | 없음 | MinIO에 버킷 `weave-dev-files`가 없으면 만들고 끝난다 |
 
 - `weave-msa`와 `weave-ai-agent`도 `weave-infra`와 같은 상위 폴더에 clone되어 있어야 한다.
 - AI를 함께 실행하려면 `weave-ai-agent`를 `dev` 최신으로 받아야 한다(`weave-ai-agent #107` 이후 코드가 필요하며, 이전 코드에서는 AI의 백엔드 호출이 실패한다).
@@ -251,7 +303,7 @@ docker exec weave-localstack awslocal sqs get-queue-attributes \
 [ -f .env.msa ] || cp .env.msa.example .env.msa   # 이미 있으면 덮어쓰지 않음
 ```
 - 항상 `--env-file .env.msa`로 실행한다. 주지 않으면 compose가 모놀리스용 `.env`를 읽는다.
-- 호스트 포트는 모놀리스 로컬 환경과 같은 번호다(입구 8080, Postgres 5432, 벡터 DB 5433, LocalStack 4566, AI 8000). **모놀리스 환경과 동시에 띄우지 않는다.** `start`가 포트를 먼저 확인하고, 이미 쓰는 프로그램이 있으면 알려 주고 멈춘다. 동시에 띄워야 하면 `.env.msa`에서 포트를 바꾼다.
+- 호스트 포트는 모놀리스 로컬 환경과 같은 번호다(입구 8080, Postgres 5432, 벡터 DB 5433, LocalStack 4566, AI 8000). MinIO(9000·9001)는 MSA에만 있다. **모놀리스 환경과 동시에 띄우지 않는다.** `start`가 포트를 먼저 확인하고, 이미 쓰는 프로그램이 있으면 알려 주고 멈춘다. 동시에 띄워야 하면 `.env.msa`에서 포트를 바꾼다.
 - MSA AI의 기본 동작값은 `weave-ai-agent/.env.example`을 따른다: OpenAI(`AI_AGENT_MODE=llm`, `AI_LLM_PROVIDER=openai`, `AI_EMBED_PROVIDER=openai`)이며 OpenAI 키는 `.env.msa`의 `LLM_API_KEY`에 넣는다. `.env.msa`에서 AI 값을 지우면 compose는 키 없이 뜨는 fixture·fake로 동작한다. 키 없이 띄우려면 `AI_AGENT_MODE=fixture`, `AI_LLM_PROVIDER=fake`, `AI_EMBED_PROVIDER=fake`로 바꿀 수 있지만 **AI 총괄 실행은 첫 판단에서 `fake 응답 부족`으로 멈춘다.** Bedrock은 `AI_LLM_PROVIDER=bedrock`, `AI_LLM_MODEL`, `AI_EMBED_PROVIDER=bedrock`, `AI_EMBED_MODEL`, `AI_PDF_TRANSCRIBE_PROVIDER=bedrock`과 AWS 자격 증명을 `.env.msa`에 넣는다. 예전에 `AGENT_MODE`·`EMBED_PROVIDER`를 사용했다면 `AI_AGENT_MODE`·`AI_EMBED_PROVIDER`로 이름을 바꾼다.
 - MSA identity는 `scripts/msa-local.sh start` 때 `.local-keys/jwt-private.pem`(PKCS#8)과 `.local-keys/jwt-key-id`가 없을 때만 만들고, identity에만 RSA 개인키를 전달한다. `.env.msa`에 `APP_JWT_RSA_PRIVATE_KEY`와 `APP_JWT_RSA_KEY_ID`를 직접 넣으면 그 값이 우선한다. 키를 지우거나 바꾸면 기존 토큰은 무효가 되므로 다시 로그인해야 한다. 다른 서비스는 `APP_JWT_JWK_SET_URI`로 identity의 JWKS 공개키를 읽고, 기존 `APP_JWT_SECRET_BASE64`도 전환 기간 동안 유지한다. `start`와 `check`가 JWKS의 `kid` 존재를 확인한다. 스크립트 없이 `docker compose up`을 직접 실행하면 RSA 키가 전달되지 않아 HS256으로 동작한다.
 - 테스트 문서만 사용한다. 분석·색인 내용은 설정한 외부 LLM 또는 임베딩 provider로 전송된다.
@@ -287,3 +339,20 @@ docker compose --env-file .env.msa -f compose.local-msa.yaml down -v    # DB·Lo
 - **AI를 띄운 상태에서 요청 큐를 들여다보지 말 것.** AI 워커가 바로 가져가 큐가 비어 보인다. 발행만 보려면 AI 없이 띄운다. 띄운 뒤 AI 워커만 끄는 것도 안 된다(꺼지기 직전 워커의 수신 요청이 새 메시지를 가져가 한동안 보이지 않는다).
 - **AI 서버는 PDF만 색인한다.** 다른 형식은 결과 없이 건너뛰어 문서 상태가 요청됨(`PENDING`)에 머문다.
 - 큐 주소의 `000000000000`은 LocalStack의 가짜 AWS 계정 번호다. 실제 AWS에서는 계정 번호가 들어간다.
+
+## 로컬 관측 (`compose.observability.yaml`)
+
+내 PC에서 띄운 앱의 메트릭을 보는 Prometheus·Grafana다. dev 클러스터의 관측은 [eks/observability](eks/observability/README.md)를 본다.
+
+| 서비스 | 주소 | 내용 |
+|---|---|---|
+| `prometheus` | http://localhost:9090 | `observability/prometheus.yml`의 대상을 15초마다 수집, 7일 보관 |
+| `grafana` | http://localhost:3000 | Prometheus 데이터 소스와 대시보드 2개(`weave-backend-local`, `weave-ai-local`)를 자동 등록 |
+
+```bash
+docker compose -f compose.observability.yaml up -d
+docker compose -f compose.observability.yaml down      # 수집 데이터(볼륨)는 남는다
+```
+
+- 수집 대상은 호스트의 백엔드 `8081`(`/actuator/prometheus`)과 AI `8000`(`/metrics`)이다. 앱이 그 포트로 메트릭을 열고 있을 때만 수집된다. 모놀리스 Compose는 백엔드의 8080만 연다.
+- Prometheus(9090)와 Grafana(3000)는 `127.0.0.1`에만 열어 다른 PC에서는 접속할 수 없다.

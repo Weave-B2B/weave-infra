@@ -5,7 +5,7 @@ OIDC 공급자(`token.actions.githubusercontent.com`)는 계정에 이미 있습
 
 | 역할 | 쓰는 저장소·브랜치 | 권한 | 정책 파일 |
 |---|---|---|---|
-| `weave-github-actions-ecr` | weave-backend, weave-ai-agent (dev, main) | ECR 이미지 푸시 | 콘솔에서 만듦 (이 저장소에 없음) |
+| `weave-github-actions-ecr` | weave-msa, weave-ai-agent, weave-backend (dev, main) | ECR 이미지 푸시 (weave-msa는 서비스별 저장소 `weave-<서비스>`) | 콘솔에서 만듦 (이 저장소에 없음) |
 | `weave-github-actions-frontend-deploy` | weave-frontend (dev) | 프론트 S3 버킷 쓰기·삭제, CloudFront 캐시 무효화 | `iam/frontend-deploy-*.json` |
 
 ## 신뢰 정책의 `sub` 형식
